@@ -3,7 +3,6 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-    nixpkgs-master.url = "github:NixOS/nixpkgs/master";
 
     nix-darwin.url = "github:nix-darwin/nix-darwin/master";
     nix-darwin.inputs.nixpkgs.follows = "nixpkgs";
@@ -21,7 +20,7 @@
 
   outputs = {
     nixpkgs,
-    nixpkgs-master,
+    home-manager,
     devshells,
     nix-index-database,
     nixvim,
@@ -36,7 +35,7 @@
     homeModuleBase = {
       imports = [
         nix-index-database.homeModules.nix-index
-        (import ./home-manager/profile.nix {inherit nixpkgs-master;})
+        (import ./home-manager/profile.nix)
         (import ./home-manager/agent-allowlist.nix)
         (import ./home-manager/common.nix)
         (import ./home-manager/git.nix)
@@ -459,6 +458,15 @@
       });
     };
 
-    inherit (devshells) checks devShells;
+    checks = nixpkgs.lib.recursiveUpdate devshells.checks (
+      forAllSystems (system: {
+        agent-allowlist = import ./tests/agent-allowlist.nix {
+          inherit home-manager;
+          pkgs = nixpkgs.legacyPackages.${system};
+        };
+      })
+    );
+
+    inherit (devshells) devShells;
   };
 }

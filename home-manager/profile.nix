@@ -1,16 +1,10 @@
-{nixpkgs-master}: {
+{
   config,
   lib,
   pkgs,
   ...
 }: let
   cfg = config.dotfiles.profile;
-  codexPkgs = import nixpkgs-master {
-    system = pkgs.stdenv.hostPlatform.system;
-    config.allowUnfreePredicate = pkg:
-      builtins.elem (lib.getName pkg) [
-      ];
-  };
 in {
   options.dotfiles.profile = {
     enable = lib.mkEnableOption "shared dotfiles Home Manager profile";
@@ -54,11 +48,7 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages =
-      (with codexPkgs; [
-        codex
-      ])
-      ++ cfg.extraPackages;
+    home.packages = [pkgs.codex] ++ cfg.extraPackages;
 
     dotfiles.identity = cfg.identity;
 
@@ -71,5 +61,16 @@ in {
     };
 
     dotfiles.agentAllowlist.enable = true;
+
+    programs.codex = {
+      enable = true;
+      package = null;
+    };
+
+    programs.claude-code = {
+      enable = true;
+      package = null;
+      settings.theme = "dark";
+    };
   };
 }

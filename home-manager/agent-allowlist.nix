@@ -50,13 +50,23 @@
     };
   };
 
-  codexRuleFor = command: ''prefix_rule(pattern=${builtins.toJSON command.prefix}, decision="allow")'';
-  codexRules = lib.concatMapStringsSep "\n" codexRuleFor cfg.commands + "\n";
+  commands = cfg.commands ++ cfg.extraCommands;
+  prefixKeys = map (command: builtins.toJSON command.prefix) commands;
+  unsafeTokens = lib.unique (
+    lib.filter (token: builtins.match "^[A-Za-z0-9_./+,:=@%~-]+$" token == null) (
+      lib.concatMap (command: command.prefix) commands
+    )
+  );
 
-  claudeToolFor = command: "Bash(${lib.concatStringsSep " " command.prefix}:*)";
-  claudeSettings = lib.recursiveUpdate cfg.claude.extraSettings {
-    permissions.allow = map claudeToolFor cfg.commands;
-  };
+  codexRuleFor = command: ''
+    prefix_rule(pattern = ${builtins.toJSON command.prefix}, decision = "allow"${
+      lib.optionalString (command.description != null) ", justification = ${builtins.toJSON command.description}"
+    })
+  '';
+  codexRules = lib.concatMapStrings codexRuleFor commands;
+
+  claudeToolFor = command: "Bash(${lib.concatStringsSep " " command.prefix} *)";
+  claudeTools = map claudeToolFor commands;
 in {
   options.dotfiles.agentAllowlist = {
     enable = lib.mkEnableOption "shared Codex and Claude Code command allowlist";
@@ -64,24 +74,42 @@ in {
     commands = lib.mkOption {
       type = lib.types.listOf commandType;
       default = defaultCommands;
-      description = "Shared command prefixes rendered to Codex rules and Claude Code permissions.";
+      description = "Shared command prefixes rendered to Codex rules and Claude Code permissions. Assign this option to replace all defaults.";
     };
 
-    claude.extraSettings = lib.mkOption {
-      type = lib.types.attrs;
-      default = {
-        theme = "dark";
-      };
-      description = "Additional Claude Code settings to preserve alongside generated permissions.";
+    extraCommands = lib.mkOption {
+      type = lib.types.listOf commandType;
+      default = [];
+      description = "Additional shared command prefixes appended to the standard allowlist.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    home.file.".codex/rules/dotfiles.rules".text = codexRules;
+    assertions = [
+      {
+        assertion = config.programs.codex.enable;
+        message = "dotfiles.agentAllowlist requires programs.codex.enable = true.";
+      }
+      {
+        assertion = config.programs.claude-code.enable;
+        message = "dotfiles.agentAllowlist requires programs.claude-code.enable = true.";
+      }
+      {
+        assertion = builtins.length prefixKeys == builtins.length (lib.unique prefixKeys);
+        message = "dotfiles.agentAllowlist commands and extraCommands must not contain duplicate command prefixes.";
+      }
+      {
+        assertion = unsafeTokens == [];
+        message = ''
+          dotfiles.agentAllowlist command prefix tokens must match ^[A-Za-z0-9_./+,:=@%~-]+$; unsafe tokens: ${
+            lib.concatMapStringsSep ", " builtins.toJSON unsafeTokens
+          }. Define quoting-sensitive or wildcard rules directly in programs.codex.rules or programs.claude-code.settings.permissions.
+        '';
+      }
+    ];
 
-    home.file.".claude/settings.json" = {
-      force = true;
-      text = builtins.toJSON claudeSettings;
-    };
+    programs.codex.rules.dotfiles = codexRules;
+
+    programs.claude-code.settings.permissions.allow = lib.mkAfter claudeTools;
   };
 }

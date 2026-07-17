@@ -156,22 +156,6 @@
         "type": "github"
       }
     },
-    "nixpkgs-master": {
-      "locked": {
-        "lastModified": 1784070862,
-        "narHash": "sha256-dzGMEZknoIRvhu+R8V5nO+vTN2bzVEu4rgWimoJubVc=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "814998d453e81213b1354f50f9a81165e9f9cb46",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "master",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
     "nixpkgs_2": {
       "locked": {
         "lastModified": 1783915482,
@@ -215,7 +199,6 @@
         "nix-darwin": "nix-darwin",
         "nix-index-database": "nix-index-database",
         "nixpkgs": "nixpkgs",
-        "nixpkgs-master": "nixpkgs-master",
         "nixvim": "nixvim"
       }
     },
