@@ -410,7 +410,6 @@
           node -v || true
           npm -v  || true
           npx -v  || true
-          openapi-generator-cli version || true
         '';
       };
 
