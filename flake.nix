@@ -114,6 +114,12 @@
                 description = "Commit author email shared by Git and Jujutsu.";
                 example = "146374886+rvp428@users.noreply.github.com";
               };
+              signingKey = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                description = "Path to an Ed25519 public SSH key used for commit signing.";
+                example = "~/.ssh/id_ed25519_signing.pub";
+              };
             };
           };
           description = "Commit identity to expose to Git-compatible version control tools.";
@@ -461,6 +467,10 @@
     checks = nixpkgs.lib.recursiveUpdate devshells.checks (
       forAllSystems (system: {
         agent-allowlist = import ./tests/agent-allowlist.nix {
+          inherit home-manager;
+          pkgs = nixpkgs.legacyPackages.${system};
+        };
+        git-signing = import ./tests/git-signing.nix {
           inherit home-manager;
           pkgs = nixpkgs.legacyPackages.${system};
         };

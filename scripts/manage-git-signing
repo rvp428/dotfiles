@@ -1,0 +1,69 @@
+set -euo pipefail
+
+if [ "$#" -ne 3 ]; then
+  echo "usage: dotfiles-manage-git-signing SIGNING_KEY EMAIL ALLOWED_SIGNERS_FILE" >&2
+  exit 2
+fi
+
+signing_key=$1
+email=$2
+allowed_signers_file=$3
+
+if [ -z "$signing_key" ]; then
+  rm -f -- "$allowed_signers_file"
+  exit 0
+fi
+
+# This is a literal configuration prefix, not shell tilde expansion.
+# shellcheck disable=SC2088
+home_prefix='~/'
+case "$signing_key" in
+  "$home_prefix"*) signing_key="$HOME/${signing_key#"$home_prefix"}" ;;
+  /*) ;;
+  *)
+    echo "commit signing key path must be absolute or start with ~/: $signing_key" >&2
+    exit 1
+    ;;
+esac
+
+if [ ! -f "$signing_key" ]; then
+  echo "missing commit signing public key: $signing_key" >&2
+  exit 1
+fi
+
+if [[ "$email" =~ [[:space:],] ]]; then
+  echo "commit signing email cannot contain whitespace or commas: $email" >&2
+  exit 1
+fi
+
+key_line=$(awk '
+  NF {
+    count++
+    line = $0
+    type = $1
+  }
+  END {
+    if (count != 1 || type != "ssh-ed25519") {
+      exit 1
+    }
+    print line
+  }
+' "$signing_key") || {
+  echo "commit signing key must contain exactly one Ed25519 public key: $signing_key" >&2
+  exit 1
+}
+
+if ! ssh-keygen -l -f "$signing_key" 2>/dev/null | awk '$1 == 256 && $NF == "(ED25519)" { valid = 1 } END { exit !valid }'; then
+  echo "invalid Ed25519 commit signing public key: $signing_key" >&2
+  exit 1
+fi
+
+allowed_signers_dir=$(dirname "$allowed_signers_file")
+mkdir -p -- "$allowed_signers_dir"
+temporary_file=$(mktemp "$allowed_signers_dir/.dotfiles_allowed_signers.XXXXXX")
+trap 'rm -f -- "$temporary_file"' EXIT
+
+printf '%s %s\n' "$email" "$key_line" >"$temporary_file"
+chmod 0644 "$temporary_file"
+mv -f -- "$temporary_file" "$allowed_signers_file"
+trap - EXIT

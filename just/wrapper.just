@@ -110,7 +110,7 @@ bootstrap-check host=DOTFILES_HOST: (_require-host host) _require-wrapper _requi
     fi
 
     missing=0
-    required=(nix git just ssh ssh-add)
+    required=(nix git just ssh ssh-add ssh-keygen)
     case "$target" in
       darwin) required+=(darwin-rebuild) ;;
       home) ;;
@@ -134,10 +134,14 @@ bootstrap-check host=DOTFILES_HOST: (_require-host host) _require-wrapper _requi
       darwin)
         user=$(nix eval --raw --override-input dotfiles "path:{{ DOTFILES_DEV }}" "{{ DOTFILES_WRAPPER }}#darwinConfigurations.{{ host }}.config.dotfiles.user")
         key=$(nix eval --raw --override-input dotfiles "path:{{ DOTFILES_DEV }}" "{{ DOTFILES_WRAPPER }}#darwinConfigurations.{{ host }}.config" --apply "config: config.home-manager.users.\"$user\".dotfiles.ssh.github.identityFile")
+        signing_key=$(nix eval --raw --override-input dotfiles "path:{{ DOTFILES_DEV }}" "{{ DOTFILES_WRAPPER }}#darwinConfigurations.{{ host }}.config" --apply "config: let key = config.home-manager.users.\"$user\".dotfiles.identity.signingKey; in if key == null then \"\" else key")
+        signing_email=$(nix eval --raw --override-input dotfiles "path:{{ DOTFILES_DEV }}" "{{ DOTFILES_WRAPPER }}#darwinConfigurations.{{ host }}.config" --apply "config: config.home-manager.users.\"$user\".dotfiles.identity.email")
         ;;
       home)
         user=$(nix eval --raw --override-input dotfiles "path:{{ DOTFILES_DEV }}" "{{ DOTFILES_WRAPPER }}#homeConfigurations.{{ host }}.config.home.username")
         key=$(nix eval --raw --override-input dotfiles "path:{{ DOTFILES_DEV }}" "{{ DOTFILES_WRAPPER }}#homeConfigurations.{{ host }}.config.dotfiles.ssh.github.identityFile")
+        signing_key=$(nix eval --raw --override-input dotfiles "path:{{ DOTFILES_DEV }}" "{{ DOTFILES_WRAPPER }}#homeConfigurations.{{ host }}.config" --apply 'config: let key = config.dotfiles.identity.signingKey; in if key == null then "" else key')
+        signing_email=$(nix eval --raw --override-input dotfiles "path:{{ DOTFILES_DEV }}" "{{ DOTFILES_WRAPPER }}#homeConfigurations.{{ host }}.config.dotfiles.identity.email")
         ;;
     esac
 
@@ -174,6 +178,12 @@ bootstrap-check host=DOTFILES_HOST: (_require-host host) _require-wrapper _requi
         echo "if the key is passphrase-protected, run: ssh-add '$key'" >&2
       fi
       exit 1
+    fi
+
+    if [ -n "$signing_key" ]; then
+      bash "{{ DOTFILES_DEV }}/scripts/check-ssh-signing-key" "$signing_key" "$signing_email"
+    else
+      echo "SSH commit signing is disabled for {{ host }}"
     fi
 
 bootstrap-switch host=DOTFILES_HOST: (bootstrap-check host) (switch host)

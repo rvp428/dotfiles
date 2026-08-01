@@ -1,0 +1,88 @@
+set -euo pipefail
+
+if [ "$#" -ne 2 ]; then
+  echo "usage: check-ssh-signing-key SIGNING_KEY EMAIL" >&2
+  exit 2
+fi
+
+signing_key=$1
+email=$2
+
+# This is a literal configuration prefix, not shell tilde expansion.
+# shellcheck disable=SC2088
+home_prefix='~/'
+case "$signing_key" in
+  "$home_prefix"*) signing_key="$HOME/${signing_key#"$home_prefix"}" ;;
+  /*) ;;
+  *)
+    echo "commit signing key path must be absolute or start with ~/: $signing_key" >&2
+    exit 1
+    ;;
+esac
+
+if [ ! -f "$signing_key" ]; then
+  echo "missing commit signing public key: $signing_key" >&2
+  exit 1
+fi
+
+if [[ "$email" =~ [[:space:],] ]]; then
+  echo "commit signing email cannot contain whitespace or commas: $email" >&2
+  exit 1
+fi
+
+key_line=$(awk '
+  NF {
+    count++
+    line = $0
+    type = $1
+  }
+  END {
+    if (count != 1 || type != "ssh-ed25519") {
+      exit 1
+    }
+    print line
+  }
+' "$signing_key") || {
+  echo "commit signing key must contain exactly one Ed25519 public key: $signing_key" >&2
+  exit 1
+}
+
+if ! ssh-keygen -l -f "$signing_key" 2>/dev/null | awk '$1 == 256 && $NF == "(ED25519)" { valid = 1 } END { exit !valid }'; then
+  echo "invalid Ed25519 commit signing public key: $signing_key" >&2
+  exit 1
+fi
+
+probe_dir=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-signing-probe.XXXXXX")
+probe_data="$probe_dir/data"
+probe_signature="$probe_data.sig"
+probe_allowed_signers="$probe_dir/allowed_signers"
+cleanup() {
+  rm -f -- "$probe_data" "$probe_signature" "$probe_allowed_signers"
+  rmdir "$probe_dir" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+printf 'dotfiles SSH signing probe\n' >"$probe_data"
+printf '%s %s\n' "$email" "$key_line" >"$probe_allowed_signers"
+
+if ! ssh-keygen -Y sign -f "$signing_key" -n git "$probe_data" >/dev/null 2>&1; then
+  private_key=${signing_key%.pub}
+  echo "the private key matching $signing_key is not available through ssh-agent" >&2
+  if [ "$(uname -s)" = Darwin ]; then
+    echo "load it with: ssh-add --apple-use-keychain '$private_key'" >&2
+  else
+    echo "load it with: ssh-add '$private_key'" >&2
+  fi
+  exit 1
+fi
+
+if ! ssh-keygen -Y verify \
+  -f "$probe_allowed_signers" \
+  -I "$email" \
+  -n git \
+  -s "$probe_signature" <"$probe_data" >/dev/null 2>&1; then
+  echo "SSH signing verification probe failed for $signing_key" >&2
+  exit 1
+fi
+
+echo "SSH commit signing works using $signing_key"
