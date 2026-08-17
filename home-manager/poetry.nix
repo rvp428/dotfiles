@@ -7,7 +7,7 @@
   xdg.configFile."pypoetry/config.toml".text = ''
     [virtualenvs]
     create = true
-    use-poetry-python = true
+    use-poetry-python = false
     in-project = true
   '';
 

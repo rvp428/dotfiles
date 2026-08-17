@@ -8,6 +8,9 @@ fmt:
 check:
   nix flake check
 
+test-devshells *shells:
+  scripts/validate-devshells {{shells}}
+
 lock:
   nix flake lock
 

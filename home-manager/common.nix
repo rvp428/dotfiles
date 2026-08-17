@@ -8,6 +8,10 @@
   customSshHosts = config.dotfiles.ssh.hosts;
   desktop = config.dotfiles.profile.desktop.enable;
   iosevkaTerm = pkgs.iosevka-bin.override {variant = "SGr-IosevkaTerm";};
+  preCommitPython313 = pkgs.runCommand "pre-commit-python3.13" {} ''
+    mkdir -p "$out/bin"
+    ln -s ${lib.getExe' pkgs.python313 "python3.13"} "$out/bin/python3.13"
+  '';
   customSshSettings = lib.mapAttrs (_: host:
     {
       HostName = host.hostName;
@@ -132,6 +136,7 @@ in {
           kubectl
           nix-direnv
           pre-commit
+          preCommitPython313
           yq-go
 
           # Nix logistics -- should these just be devshells also?

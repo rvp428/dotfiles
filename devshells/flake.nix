@@ -28,6 +28,109 @@
         });
       pipx311 = pipxNoCheck pkgs.python311Packages;
       pipx313 = pipxNoCheck pkgs.python313Packages;
+      poetryEnv = [
+        {
+          name = "POETRY_VIRTUALENVS_CREATE";
+          value = "1";
+        }
+        {
+          name = "POETRY_VIRTUALENVS_IN_PROJECT";
+          value = "1";
+        }
+        {
+          name = "POETRY_VIRTUALENVS_USE_POETRY_PYTHON";
+          value = "0";
+        }
+      ];
+      mkPoetryShell = {
+        name,
+        python,
+        pythonCommand,
+        pipx,
+      }:
+        pkgs.devshell.mkShell {
+          inherit name;
+
+          packages = [
+            python
+            pipx
+            pkgs.coreutils
+            pkgs.gnused
+          ];
+
+          env = poetryEnv;
+
+          devshell.startup.poetry_via_pipx_no_sync.text = ''
+            set -euo pipefail
+
+            # DIRENV_FILE remains anchored to the .envrc even when direnv is
+            # invoked from a project subdirectory. Direnv prefixes it with '-'.
+            if [ -n "''${DIRENV_FILE:-}" ]; then
+              ROOT_FILE="''${DIRENV_FILE#-}"
+              ROOT="$(dirname "$ROOT_FILE")"
+            else
+              ROOT="''${DIRENV_DIR:-$PWD}"
+              ROOT="''${ROOT#-}"
+            fi
+            ROOT="$(cd "$ROOT" && pwd -P)"
+
+            export PIPX_HOME="$ROOT/.direnv/pipx"
+            export PIPX_BIN_DIR="$PIPX_HOME/bin"
+            export PATH="$PIPX_BIN_DIR:$PATH"
+            mkdir -p "$PIPX_BIN_DIR"
+
+            SHELL_PYTHON="$(command -v ${pythonCommand})"
+            SHELL_PYTHON_REAL="$(realpath "$SHELL_PYTHON")"
+            POETRY_BIN="$PIPX_BIN_DIR/poetry"
+            POETRY_PYTHON="$PIPX_HOME/venvs/poetry/bin/python"
+            POETRY_REAL="$(realpath "$POETRY_BIN" 2>/dev/null || true)"
+            POETRY_PYTHON_REAL="$(realpath "$POETRY_PYTHON" 2>/dev/null || true)"
+            REPAIR_REASON=""
+
+            case "$POETRY_REAL" in
+              "$PIPX_HOME"/*) ;;
+              *) REPAIR_REASON="launcher is missing or points outside this project's pipx home" ;;
+            esac
+
+            if [ -z "$REPAIR_REASON" ] && [ ! -x "$POETRY_PYTHON" ]; then
+              REPAIR_REASON="pipx interpreter is missing"
+            fi
+
+            if [ -z "$REPAIR_REASON" ] && [ "$POETRY_PYTHON_REAL" != "$SHELL_PYTHON_REAL" ]; then
+              REPAIR_REASON="pipx interpreter no longer matches the active Nix Python"
+            fi
+
+            if [ -z "$REPAIR_REASON" ] && ! "$POETRY_BIN" --version >/dev/null 2>&1; then
+              REPAIR_REASON="Poetry launcher is not runnable"
+            fi
+
+            if [ -n "$REPAIR_REASON" ]; then
+              echo ">>> Repairing project-local Poetry: $REPAIR_REASON"
+              if [ -f "$PIPX_HOME/venvs/poetry/pipx_metadata.json" ]; then
+                pipx reinstall poetry --python "$SHELL_PYTHON"
+              else
+                pipx install poetry --python "$SHELL_PYTHON"
+              fi
+            fi
+
+            POETRY_REAL="$(realpath "$POETRY_BIN" 2>/dev/null || true)"
+            POETRY_PYTHON_REAL="$(realpath "$POETRY_PYTHON" 2>/dev/null || true)"
+            case "$POETRY_REAL" in
+              "$PIPX_HOME"/*) ;;
+              *) echo "error: Poetry was not installed under $PIPX_HOME" >&2; exit 1 ;;
+            esac
+            if [ ! -x "$POETRY_PYTHON" ] || [ "$POETRY_PYTHON_REAL" != "$SHELL_PYTHON_REAL" ]; then
+              echo "error: Poetry's pipx interpreter does not match $SHELL_PYTHON_REAL" >&2
+              exit 1
+            fi
+            "$POETRY_BIN" --version >/dev/null
+
+            # Keep the project environment pointed at this shell's Python.
+            if [ -f "$ROOT/pyproject.toml" ]; then
+              (cd "$ROOT" && "$POETRY_BIN" env use "$SHELL_PYTHON" >/dev/null)
+            fi
+          '';
+        };
     in rec {
       devShells.py311 = pkgs.devshell.mkShell {
         name = "py311";
@@ -219,100 +322,18 @@
         '';
       };
 
-      devShells.py313-poetry = pkgs.devshell.mkShell {
+      devShells.py313-poetry = mkPoetryShell {
         name = "py313-poetry";
-
-        packages = with pkgs; [
-          python313
-          pipx313
-          coreutils
-          gnused
-        ];
-
-        env = [
-          {
-            name = "POETRY_VIRTUALENVS_CREATE";
-            value = "1";
-          }
-          {
-            name = "POETRY_VIRTUALENVS_IN_PROJECT";
-            value = "1";
-          }
-          {
-            name = "POETRY_VIRTUALENVS_PREFER_ACTIVE_PYTHON";
-            value = "0";
-          }
-        ];
-
-        devshell.startup.poetry_via_pipx_no_sync.text = ''
-          set -euo pipefail
-
-          ROOT="''${DIRENV_DIR:-$PWD}"
-          ROOT="$(cd "$ROOT" && pwd -P)"
-
-          export PIPX_HOME="$ROOT/.direnv/pipx"
-          export PIPX_BIN_DIR="$PIPX_HOME/bin"
-          export PATH="$PIPX_BIN_DIR:$PATH"
-          mkdir -p "$PIPX_BIN_DIR"
-
-          if ! command -v poetry >/dev/null 2>&1; then
-            echo ">>> Installing poetry via pipx (Python 3.13 shell)"
-            pipx install poetry --python "$(command -v python3.13)"
-          fi
-
-          # Keep poetry pointed at this shell's Python when invoked manually.
-          if [ -f pyproject.toml ]; then
-            poetry env use "$(command -v python3.13)" >/dev/null 2>&1 || true
-          fi
-        '';
+        python = pkgs.python313;
+        pythonCommand = "python3.13";
+        pipx = pipx313;
       };
 
-      devShells.py314-poetry = pkgs.devshell.mkShell {
+      devShells.py314-poetry = mkPoetryShell {
         name = "py314-poetry";
-
-        packages = with pkgs; [
-          python314
-          pipx313
-          coreutils
-          gnused
-        ];
-
-        env = [
-          {
-            name = "POETRY_VIRTUALENVS_CREATE";
-            value = "1";
-          }
-          {
-            name = "POETRY_VIRTUALENVS_IN_PROJECT";
-            value = "1";
-          }
-          {
-            name = "POETRY_VIRTUALENVS_PREFER_ACTIVE_PYTHON";
-            value = "0";
-          }
-        ];
-
-        devshell.startup.poetry_via_pipx_no_sync.text = ''
-          set -euo pipefail
-
-          ROOT="''${DIRENV_DIR:-$PWD}"
-          ROOT="$(cd "$ROOT" && pwd -P)"
-
-          export PIPX_HOME="$ROOT/.direnv/pipx"
-          export PIPX_BIN_DIR="$PIPX_HOME/bin"
-          export PATH="$PIPX_BIN_DIR:$PATH"
-          mkdir -p "$PIPX_BIN_DIR"
-
-          if ! command -v poetry >/dev/null 2>&1; then
-            echo ">>> Installing poetry via pipx (Python 3.14 shell)"
-            pipx install poetry --python "$(command -v python3.14)"
-          fi
-
-          # Keep poetry pointed at this shell's Python when invoked manually.
-          if [ -f pyproject.toml ]; then
-            poetry env use "$(command -v python3.14)" >/dev/null 2>&1 || true
-          fi
-        '';
+        python = pkgs.python314;
+        pythonCommand = "python3.14";
+        pipx = pipx313;
       };
 
       devShells.py311-pipx = pkgs.devshell.mkShell {

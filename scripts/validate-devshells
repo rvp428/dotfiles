@@ -59,6 +59,7 @@ assert_eq() {
 
 poetry_path="$(command -v poetry)"
 python_path="$(command -v "$EXPECTED_PYTHON")"
+pipx_python_path="$PIPX_HOME/venvs/poetry/bin/python"
 
 poetry --version >/dev/null
 poetry env use "$python_path" >/dev/null
@@ -69,7 +70,9 @@ assert_eq "$XDG_CACHE_HOME" "$EXPECTED_XDG_CACHE_HOME" "XDG_CACHE_HOME"
 assert_eq "$XDG_DATA_HOME" "$EXPECTED_XDG_DATA_HOME" "XDG_DATA_HOME"
 assert_eq "$poetry_path" "$EXPECTED_POETRY_PATH" "poetry path"
 assert_eq "$(realpath "$PIPX_HOME")" "$(realpath "$EXPECTED_PIPX_HOME")" "PIPX_HOME"
+assert_eq "$(realpath "$pipx_python_path")" "$(realpath "$python_path")" "pipx Poetry interpreter"
 assert_eq "$(realpath "$(poetry env info --executable)")" "$(realpath "$python_path")" "Poetry interpreter"
+assert_eq "$(poetry config virtualenvs.use-poetry-python)" "false" "Poetry interpreter-selection policy"
 EOF
 )
 
@@ -97,25 +100,35 @@ run_poetry_case() {
   cache_dir="$(canonical_dir "$cache_dir")"
   data_dir="$(canonical_dir "$data_dir")"
 
-  echo "==> Validating $shell_name"
+  run_shell_validation() {
+    (
+      cd "$project_dir"
+      env -i \
+        HOME="$home_dir" \
+        XDG_CONFIG_HOME="$config_dir" \
+        XDG_CACHE_HOME="$cache_dir" \
+        XDG_DATA_HOME="$data_dir" \
+        DIRENV_FILE="-$project_dir/.envrc" \
+        EXPECTED_HOME="$home_dir" \
+        EXPECTED_XDG_CONFIG_HOME="$config_dir" \
+        EXPECTED_XDG_CACHE_HOME="$cache_dir" \
+        EXPECTED_XDG_DATA_HOME="$data_dir" \
+        EXPECTED_PIPX_HOME="$project_dir/.direnv/pipx" \
+        EXPECTED_POETRY_PATH="$project_dir/.direnv/pipx/bin/poetry" \
+        EXPECTED_PYTHON="$expected_python" \
+        PATH="$PATH" \
+        nix develop "$repo_root#$shell_name" --command bash -c "$inner_validation_script"
+    )
+  }
 
-  (
-    cd "$project_dir"
-    env -i \
-      HOME="$home_dir" \
-      XDG_CONFIG_HOME="$config_dir" \
-      XDG_CACHE_HOME="$cache_dir" \
-      XDG_DATA_HOME="$data_dir" \
-      EXPECTED_HOME="$home_dir" \
-      EXPECTED_XDG_CONFIG_HOME="$config_dir" \
-      EXPECTED_XDG_CACHE_HOME="$cache_dir" \
-      EXPECTED_XDG_DATA_HOME="$data_dir" \
-      EXPECTED_PIPX_HOME="$project_dir/.direnv/pipx" \
-      EXPECTED_POETRY_PATH="$project_dir/.direnv/pipx/bin/poetry" \
-      EXPECTED_PYTHON="$expected_python" \
-      PATH="$PATH" \
-      nix develop "$repo_root#$shell_name" --command bash -c "$inner_validation_script"
-  )
+  echo "==> Validating $shell_name"
+  run_shell_validation
+
+  echo "==> Validating $shell_name stale-interpreter repair"
+  local pipx_python_path="$project_dir/.direnv/pipx/venvs/poetry/bin/python"
+  unlink "$pipx_python_path"
+  ln -s /nix/store/validate-devshells-missing-python "$pipx_python_path"
+  run_shell_validation
 }
 
 selected_shells=("$@")
