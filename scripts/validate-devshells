@@ -19,10 +19,10 @@ trap cleanup EXIT
 
 usage() {
   cat <<'EOF'
-Usage: scripts/validate-devshells [py313-poetry] [py314-poetry]
+Usage: scripts/validate-devshells [py313-poetry] [py313-poetry-node] [py314-poetry] [py314-poetry-openmp]
 
 Run direct-Nix runtime validation for the selected devshells.
-If no shells are provided, both Poetry shells are validated.
+If no shells are provided, all Poetry shells are validated.
 EOF
 }
 
@@ -35,7 +35,7 @@ canonical_dir() {
 
 assert_known_shell() {
   case "$1" in
-    py313-poetry|py314-poetry) ;;
+    py313-poetry|py313-poetry-node|py314-poetry|py314-poetry-openmp) ;;
     *)
       echo "error: unsupported shell '$1'" >&2
       usage >&2
@@ -73,6 +73,27 @@ assert_eq "$(realpath "$PIPX_HOME")" "$(realpath "$EXPECTED_PIPX_HOME")" "PIPX_H
 assert_eq "$(realpath "$pipx_python_path")" "$(realpath "$python_path")" "pipx Poetry interpreter"
 assert_eq "$(realpath "$(poetry env info --executable)")" "$(realpath "$python_path")" "Poetry interpreter"
 assert_eq "$(poetry config virtualenvs.use-poetry-python)" "false" "Poetry interpreter-selection policy"
+
+if [ -n "${EXPECTED_OPENMP_ENV_VAR:-}" ]; then
+  openmp_library_path="$(printenv "$EXPECTED_OPENMP_ENV_VAR")"
+  openmp_library_dir="${openmp_library_path%%:*}"
+
+  if [ ! -d "$openmp_library_dir" ]; then
+    echo "assertion failed: $EXPECTED_OPENMP_ENV_VAR must begin with an existing library directory" >&2
+    exit 1
+  fi
+
+  if ! find "$openmp_library_dir" -maxdepth 1 -type f \( -name 'libomp.*' -o -name 'libgomp.*' \) -print -quit | grep -q .; then
+    echo "assertion failed: $openmp_library_dir must contain an OpenMP runtime library" >&2
+    exit 1
+  fi
+fi
+
+if [ "${EXPECT_NODE:-0}" = "1" ]; then
+  node --version >/dev/null
+  npm --version >/dev/null
+  npx --version >/dev/null
+fi
 EOF
 )
 
@@ -80,7 +101,19 @@ run_poetry_case() {
   local shell_name="$1"
   local expected_python="$2"
   local fixture_name="$3"
-  local case_root project_dir home_dir config_dir cache_dir data_dir
+  local case_root project_dir home_dir config_dir cache_dir data_dir openmp_env_var="" expect_node="0"
+
+  if [ "$shell_name" = "py314-poetry-openmp" ]; then
+    if [ "$(uname -s)" = "Darwin" ]; then
+      openmp_env_var="DYLD_FALLBACK_LIBRARY_PATH"
+    else
+      openmp_env_var="LD_LIBRARY_PATH"
+    fi
+  fi
+
+  if [ "$shell_name" = "py313-poetry-node" ]; then
+    expect_node="1"
+  fi
 
   case_root="$(mktemp -d "$tmp_root/validate-devshells.XXXXXX")"
   cleanup_paths+=("$case_root")
@@ -116,6 +149,8 @@ run_poetry_case() {
         EXPECTED_PIPX_HOME="$project_dir/.direnv/pipx" \
         EXPECTED_POETRY_PATH="$project_dir/.direnv/pipx/bin/poetry" \
         EXPECTED_PYTHON="$expected_python" \
+        EXPECTED_OPENMP_ENV_VAR="$openmp_env_var" \
+        EXPECT_NODE="$expect_node" \
         PATH="$PATH" \
         nix develop "$repo_root#$shell_name" --command bash -c "$inner_validation_script"
     )
@@ -133,7 +168,7 @@ run_poetry_case() {
 
 selected_shells=("$@")
 if [ "${#selected_shells[@]}" -eq 0 ]; then
-  selected_shells=(py314-poetry py313-poetry)
+  selected_shells=(py314-poetry py314-poetry-openmp py313-poetry py313-poetry-node)
 fi
 
 for shell_name in "${selected_shells[@]}"; do
@@ -145,7 +180,13 @@ for shell_name in "${selected_shells[@]}"; do
     py313-poetry)
       run_poetry_case "$shell_name" "python3.13" "poetry-minimal-313"
       ;;
+    py313-poetry-node)
+      run_poetry_case "$shell_name" "python3.13" "poetry-minimal-313"
+      ;;
     py314-poetry)
+      run_poetry_case "$shell_name" "python3.14" "poetry-minimal-314"
+      ;;
+    py314-poetry-openmp)
       run_poetry_case "$shell_name" "python3.14" "poetry-minimal-314"
       ;;
   esac

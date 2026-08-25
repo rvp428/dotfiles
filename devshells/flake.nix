@@ -42,23 +42,43 @@
           value = "0";
         }
       ];
+      openmpRuntime =
+        if pkgs.stdenv.hostPlatform.isDarwin
+        then pkgs.lib.getLib pkgs.llvmPackages.openmp
+        else pkgs.lib.getLib pkgs.stdenv.cc.cc;
+      openmpSupport = {
+        extraPackages = [openmpRuntime];
+        extraEnv = [
+          {
+            name =
+              if pkgs.stdenv.hostPlatform.isDarwin
+              then "DYLD_FALLBACK_LIBRARY_PATH"
+              else "LD_LIBRARY_PATH";
+            prefix = "${openmpRuntime}/lib";
+          }
+        ];
+      };
       mkPoetryShell = {
         name,
         python,
         pythonCommand,
         pipx,
+        extraPackages ? [],
+        extraEnv ? [],
       }:
         pkgs.devshell.mkShell {
           inherit name;
 
-          packages = [
-            python
-            pipx
-            pkgs.coreutils
-            pkgs.gnused
-          ];
+          packages =
+            [
+              python
+              pipx
+              pkgs.coreutils
+              pkgs.gnused
+            ]
+            ++ extraPackages;
 
-          env = poetryEnv;
+          env = poetryEnv ++ extraEnv;
 
           devshell.startup.poetry_via_pipx_no_sync.text = ''
             set -euo pipefail
@@ -322,19 +342,39 @@
         '';
       };
 
-      devShells.py313-poetry = mkPoetryShell {
-        name = "py313-poetry";
+      py313PoetryArgs = {
         python = pkgs.python313;
         pythonCommand = "python3.13";
         pipx = pipx313;
       };
 
-      devShells.py314-poetry = mkPoetryShell {
-        name = "py314-poetry";
+      devShells.py313-poetry = mkPoetryShell (py313PoetryArgs
+        // {
+          name = "py313-poetry";
+        });
+
+      devShells.py313-poetry-node = mkPoetryShell (py313PoetryArgs
+        // {
+          name = "py313-poetry-node";
+          extraPackages = [pkgs.nodejs];
+        });
+
+      py314PoetryArgs = {
         python = pkgs.python314;
         pythonCommand = "python3.14";
         pipx = pipx313;
       };
+
+      devShells.py314-poetry = mkPoetryShell (py314PoetryArgs
+        // {
+          name = "py314-poetry";
+        });
+
+      devShells.py314-poetry-openmp = mkPoetryShell (py314PoetryArgs
+        // {
+          name = "py314-poetry-openmp";
+        }
+        // openmpSupport);
 
       devShells.py311-pipx = pkgs.devshell.mkShell {
         name = "py311-pipx";
@@ -606,7 +646,9 @@
           inherit
             (devShells)
             py313-poetry
+            py313-poetry-node
             py314-poetry
+            py314-poetry-openmp
             py311-pipx
             ;
         };
