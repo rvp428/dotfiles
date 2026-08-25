@@ -123,5 +123,26 @@ in {
   programs.direnv = {
     enable = true;
     nix-direnv.enable = true;
+
+    # nix-direnv 3.2.0 refreshes GC roots with a `flake-profile-*` glob while
+    # also watching the generated `flake-profile-*.rc`. The glob touches the
+    # .rc cache, so concurrent shells can repeatedly invalidate one another.
+    # Keep refreshing the actual symlink roots without touching the watched
+    # cache file. Re-check upstream releases and remove this once fixed there.
+    stdlib = ''
+      _nix_refresh_gcroots() {
+        local layout_dir root
+        layout_dir="$(direnv_layout_dir)"
+
+        for root in \
+          "$layout_dir"/flake-profile-* \
+          "$layout_dir"/flake-inputs/* \
+          "$layout_dir"/nix-profile-*; do
+          if [[ -L "$root" ]]; then
+            ${pkgs.coreutils}/bin/touch -h "$root"
+          fi
+        done
+      }
+    '';
   };
 }
