@@ -14,6 +14,9 @@ choices. Do not commit private keys or credentials to either repository.
 Keep portable Home Manager/nix-darwin behavior and generic operating guidance
 in this repository. Use neutral examples when documenting wrappers.
 
+For Claude Code trust-boundary context, see
+[Claude Auto Mode in private wrappers](claude-auto-mode-wrappers.md).
+
 ## Minimal wrapper
 
 Pin this repository as an input and make the related inputs follow it:

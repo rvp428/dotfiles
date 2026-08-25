@@ -202,7 +202,6 @@ in
       "Bash(jj bookmark list *)"
       "Bash(jj git remote list *)"
       "Bash(git ls-remote *)"
-      "Bash(ssh -T *)"
       "Bash(ssh-add -l *)"
       "Bash(ps -axo pid,ppid,stat,etime,command *)"
       "Bash(alejandra *)"

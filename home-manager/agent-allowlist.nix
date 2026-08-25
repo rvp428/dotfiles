@@ -28,7 +28,6 @@
     ["jj" "bookmark" "list"]
     ["jj" "git" "remote" "list"]
     ["git" "ls-remote"]
-    ["ssh" "-T"]
     ["ssh-add" "-l"]
     ["ps" "-axo" "pid,ppid,stat,etime,command"]
     ["alejandra"]
