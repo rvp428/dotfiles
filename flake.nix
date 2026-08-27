@@ -474,6 +474,11 @@
           inherit home-manager;
           pkgs = nixpkgs.legacyPackages.${system};
         };
+        pre-commit = import ./tests/pre-commit.nix {
+          inherit home-manager;
+          baseModule = homeModuleBase;
+          pkgs = nixpkgs.legacyPackages.${system};
+        };
       })
     );
 

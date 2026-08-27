@@ -8,6 +8,20 @@
   customSshHosts = config.dotfiles.ssh.hosts;
   desktop = config.dotfiles.profile.desktop.enable;
   iosevkaTerm = pkgs.iosevka-bin.override {variant = "SGr-IosevkaTerm";};
+  # pre-commit bakes its versioned /nix/store path into every git hook it installs,
+  # so hooks break after store GC or an upgrade. Repoint the hook shebang/exec at
+  # the stable profile dir instead (needs `bash` in home.packages, below).
+  stablePreCommit = pkgs.pre-commit.overrideAttrs (old: {
+    postInstall =
+      (old.postInstall or "")
+      + ''
+        for hookTemplate in "$out"/lib/python*/site-packages/pre_commit/resources/hook-tmpl; do
+          substituteInPlace "$hookTemplate" \
+            --replace-fail "#!${pkgs.runtimeShell}" "#!${config.home.profileDirectory}/bin/bash" \
+            --replace-fail "exec $out/bin/pre-commit" "exec ${config.home.profileDirectory}/bin/pre-commit"
+        done
+      '';
+  });
   preCommitPython313 = pkgs.runCommand "pre-commit-python3.13" {} ''
     mkdir -p "$out/bin"
     ln -s ${lib.getExe' pkgs.python313 "python3.13"} "$out/bin/python3.13"
@@ -136,7 +150,8 @@ in {
           jqp
           kubectl
           nix-direnv
-          pre-commit
+          bash # backs stablePreCommit's rewritten hook shebang
+          stablePreCommit
           preCommitPython313
           yq-go
 
