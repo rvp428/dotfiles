@@ -127,7 +127,6 @@ in {
           bat
           eza
           fd # find replacement
-          fzf
           glow
           haskellPackages.pandoc-cli
           htop
@@ -187,6 +186,14 @@ in {
 
     programs = {
       home-manager.enable = true;
+
+      fzf = {
+        enable = true;
+        enableBashIntegration = false;
+        enableFishIntegration = false;
+        enableNushellIntegration = false;
+        enableZshIntegration = false;
+      };
 
       tmux = {
         enable = true;

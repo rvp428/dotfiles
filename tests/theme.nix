@@ -40,6 +40,7 @@
           };
           xdg.enable = true;
           dotfiles.theme = {inherit appearance;};
+          programs.fzf.enable = true;
         }
       ];
     };
@@ -48,8 +49,12 @@
   light = mkHome "light";
   system = mkHome "system";
   themeConfig = home: home.config.xdg.configFile."ghostty/theme".text;
+  tmuxTheme = home: home.config.programs.tmux.extraConfig;
+  fzfColors = home: home.config.programs.fzf.colors;
   lightTheme = system.config.xdg.configFile."ghostty/themes/Dotfiles Flexoki Light".source;
   darkTheme = system.config.xdg.configFile."ghostty/themes/Dotfiles Flexoki Dark".source;
+  tmuxThemeFile = pkgs.writeText "tmux-theme.conf" (tmuxTheme system);
+  fzfDefaultOptions = system.config.home.sessionVariables.FZF_DEFAULT_OPTS;
 in
   assert lib.assertMsg (validVariant flexoki.variants.light) "theme check: light semantic roles or ANSI colors are invalid";
   assert lib.assertMsg (validVariant flexoki.variants.dark) "theme check: dark semantic roles or ANSI colors are invalid";
@@ -65,7 +70,28 @@ in
   assert lib.assertMsg
   (lib.hasInfix "minimum-contrast = 4.5" (themeConfig system))
   "theme check: Ghostty's minimum contrast floor changed";
-    pkgs.runCommand "theme-check" {nativeBuildInputs = [pkgs.python3];} ''
+  assert lib.assertMsg
+  (tmuxTheme dark == tmuxTheme light && tmuxTheme light == tmuxTheme system)
+  "theme check: tmux adapter unexpectedly depends on a fixed appearance";
+  assert lib.assertMsg
+  (!(lib.hasInfix "#" (tmuxTheme system)))
+  "theme check: tmux adapter contains a fixed RGB color";
+  assert lib.assertMsg
+  (lib.hasInfix ''set -g status-style "bg=colour8,fg=default"'' (tmuxTheme system))
+  "theme check: tmux status surface is not distinct from the terminal background";
+  assert lib.assertMsg
+  (fzfColors dark == fzfColors light && fzfColors light == fzfColors system)
+  "theme check: fzf adapter unexpectedly depends on a fixed appearance";
+  assert lib.assertMsg
+  (builtins.all (color: builtins.elem color ["-1" "red" "green" "yellow" "blue" "magenta" "cyan" "white"]) (builtins.attrValues (fzfColors system)))
+  "theme check: fzf adapter contains a non-ANSI color";
+    pkgs.runCommand "theme-check" {
+      nativeBuildInputs = [
+        pkgs.fzf
+        pkgs.python3
+        pkgs.tmux
+      ];
+    } ''
       python3 - ${lightTheme} ${darkTheme} <<'PY'
       import re
       import sys
@@ -103,6 +129,12 @@ in
           assert contrast(theme["cursor-color"], theme["background"]) >= 4.5
           assert contrast(theme["selection-foreground"], theme["selection-background"]) >= 4.5
       PY
+
+      tmux -S "$TMPDIR/tmux-theme-check.sock" -f ${tmuxThemeFile} new-session -d
+      tmux -S "$TMPDIR/tmux-theme-check.sock" kill-server
+
+      export FZF_DEFAULT_OPTS=${lib.escapeShellArg fzfDefaultOptions}
+      test "$(printf 'match\n' | fzf --filter match)" = match
 
       touch "$out"
     ''

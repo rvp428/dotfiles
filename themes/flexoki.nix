@@ -60,6 +60,22 @@ let
     };
   };
 
+  # Semantic roles that intentionally resolve through the terminal's ANSI
+  # palette. Tools using these names or indexes follow Ghostty's live
+  # light/dark palette swap without needing separate generated variants.
+  ansiRoles = {
+    foreground = "default";
+    background = "default";
+    surface = "bright-black";
+    muted = "white";
+    error = "red";
+    success = "green";
+    warning = "yellow";
+    accent = "blue";
+    secondary = "magenta";
+    info = "cyan";
+  };
+
   light = {
     semantic = {
       background = base.paper;
@@ -149,6 +165,6 @@ let
     ];
   };
 in {
-  inherit base accents;
+  inherit base accents ansiRoles;
   variants = {inherit light dark;};
 }
