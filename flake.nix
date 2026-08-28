@@ -37,6 +37,7 @@
         nix-index-database.homeModules.nix-index
         (import ./home-manager/profile.nix)
         (import ./home-manager/agent-allowlist.nix)
+        (import ./home-manager/theme.nix)
         (import ./home-manager/common.nix)
         (import ./home-manager/git.nix)
         (import ./home-manager/nvim.nix {inherit nixvim;})
@@ -477,6 +478,10 @@
         pre-commit = import ./tests/pre-commit.nix {
           inherit home-manager;
           baseModule = homeModuleBase;
+          pkgs = nixpkgs.legacyPackages.${system};
+        };
+        theme = import ./tests/theme.nix {
+          inherit home-manager;
           pkgs = nixpkgs.legacyPackages.${system};
         };
       })

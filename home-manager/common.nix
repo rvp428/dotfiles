@@ -251,6 +251,7 @@ in {
           command = ${pkgs.zsh}/bin/zsh
           font-family = Iosevka Term
           font-size = 14
+          config-file = theme
         '';
       };
     };
