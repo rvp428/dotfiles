@@ -124,7 +124,6 @@ in {
           # General use
           asciidoctor
           atuin
-          bat
           eza
           fd # find replacement
           glow
@@ -186,6 +185,8 @@ in {
 
     programs = {
       home-manager.enable = true;
+
+      bat.enable = true;
 
       fzf = {
         enable = true;

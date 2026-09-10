@@ -73,9 +73,9 @@ in {
 
     programs.fzf.colors = {
       bg = "-1";
-      "bg+" = "-1";
+      "bg+" = ansi.surface;
       fg = "-1";
-      "fg+" = ansi.accent;
+      "fg+" = "-1";
       hl = ansi.warning;
       "hl+" = ansi.warning;
       info = ansi.info;
@@ -90,6 +90,31 @@ in {
       gutter = "-1";
       separator = ansi.muted;
       scrollbar = ansi.muted;
+    };
+
+    # bat's built-in ANSI theme keeps syntax highlighting tied to the terminal
+    # palette. Delta shares that theme and avoids its otherwise fixed 256-color
+    # added/removed backgrounds, so both follow Ghostty's live palette swap.
+    programs.bat.config.theme = "ansi";
+
+    programs.git.settings.delta = {
+      syntax-theme = "ansi";
+      true-color = "never";
+      detect-dark-light = "never";
+      # ANSI-relative syntax styling has no added/removed line background, so
+      # retain Git's semantic markers to keep those lines easy to scan.
+      keep-plus-minus-markers = true;
+      minus-style = "syntax";
+      minus-emph-style = "syntax bold";
+      minus-empty-line-marker-style = "red reverse";
+      plus-style = "syntax";
+      plus-emph-style = "syntax bold";
+      plus-empty-line-marker-style = "green reverse";
+      line-numbers-minus-style = "red";
+      line-numbers-zero-style = "white";
+      line-numbers-plus-style = "green";
+      line-numbers-left-style = "blue";
+      line-numbers-right-style = "blue";
     };
   };
 }

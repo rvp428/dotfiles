@@ -35,7 +35,10 @@ in {
     zsh = {
       enable = true;
       dotDir = "${config.xdg.configHome}/zsh";
-      autosuggestion.enable = true;
+      autosuggestion = {
+        enable = true;
+        highlight = "fg=cyan,italic";
+      };
       shellAliases = {
         ".." = "cd ..";
         "..." = "cd ../..";

@@ -145,11 +145,6 @@ in {
             side-by-side = false;
             line-numbers = true;
             hyperlinks = true;
-            keep-plus-minus-markers = false;
-
-            syntax-theme = "Dracula";
-            plus-style = "syntax auto";
-            minus-style = "syntax auto";
             file-style = "bold yellow";
             hunk-header-style = "syntax bold";
             conflict-style = "diff3";

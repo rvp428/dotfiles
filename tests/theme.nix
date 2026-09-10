@@ -40,6 +40,7 @@
           };
           xdg.enable = true;
           dotfiles.theme = {inherit appearance;};
+          programs.bat.enable = true;
           programs.fzf.enable = true;
         }
       ];
@@ -51,10 +52,13 @@
   themeConfig = home: home.config.xdg.configFile."ghostty/theme".text;
   tmuxTheme = home: home.config.programs.tmux.extraConfig;
   fzfColors = home: home.config.programs.fzf.colors;
+  batTheme = home: home.config.programs.bat.config.theme;
+  deltaTheme = home: home.config.programs.git.settings.delta;
   lightTheme = system.config.xdg.configFile."ghostty/themes/Dotfiles Flexoki Light".source;
   darkTheme = system.config.xdg.configFile."ghostty/themes/Dotfiles Flexoki Dark".source;
   tmuxThemeFile = pkgs.writeText "tmux-theme.conf" (tmuxTheme system);
   fzfDefaultOptions = system.config.home.sessionVariables.FZF_DEFAULT_OPTS;
+  delta = deltaTheme system;
 in
   assert lib.assertMsg (validVariant flexoki.variants.light) "theme check: light semantic roles or ANSI colors are invalid";
   assert lib.assertMsg (validVariant flexoki.variants.dark) "theme check: dark semantic roles or ANSI colors are invalid";
@@ -83,10 +87,24 @@ in
   (fzfColors dark == fzfColors light && fzfColors light == fzfColors system)
   "theme check: fzf adapter unexpectedly depends on a fixed appearance";
   assert lib.assertMsg
-  (builtins.all (color: builtins.elem color ["-1" "red" "green" "yellow" "blue" "magenta" "cyan" "white"]) (builtins.attrValues (fzfColors system)))
+  (builtins.all (color: builtins.elem color ["-1" "red" "green" "yellow" "blue" "magenta" "cyan" "white" "bright-black"]) (builtins.attrValues (fzfColors system)))
   "theme check: fzf adapter contains a non-ANSI color";
+  assert lib.assertMsg
+  (batTheme dark == "ansi" && batTheme light == "ansi" && batTheme system == "ansi")
+  "theme check: bat is not using its terminal-relative ANSI syntax theme";
+  assert lib.assertMsg
+  (deltaTheme dark == deltaTheme light && deltaTheme light == deltaTheme system)
+  "theme check: Delta adapter unexpectedly depends on a fixed appearance";
+  assert lib.assertMsg
+  (delta.syntax-theme == "ansi" && delta.true-color == "never" && delta.detect-dark-light == "never")
+  "theme check: Delta is not constrained to terminal-relative ANSI colors";
+  assert lib.assertMsg
+  delta.keep-plus-minus-markers
+  "theme check: Delta does not retain added/removed line markers";
     pkgs.runCommand "theme-check" {
       nativeBuildInputs = [
+        pkgs.bat
+        pkgs.delta
         pkgs.fzf
         pkgs.python3
         pkgs.tmux
@@ -135,6 +153,53 @@ in
 
       export FZF_DEFAULT_OPTS=${lib.escapeShellArg fzfDefaultOptions}
       test "$(printf 'match\n' | fzf --filter match)" = match
+
+      cat > sample.py <<'PY'
+      def greet(name: str) -> str:
+          # ANSI syntax theme probe
+          return f"hello, {name}"
+      PY
+      bat --color=always --style=plain --theme=${batTheme system} sample.py > bat.out
+
+      cat > sample.diff <<'DIFF'
+      diff --git a/sample.py b/sample.py
+      --- a/sample.py
+      +++ b/sample.py
+      @@ -1 +1 @@
+      -print("old")
+      +print("new")
+      DIFF
+      delta --color-only \
+        --syntax-theme ${delta.syntax-theme} \
+        --true-color ${delta.true-color} \
+        --detect-dark-light ${delta.detect-dark-light} \
+        --minus-style ${lib.escapeShellArg delta.minus-style} \
+        --minus-emph-style ${lib.escapeShellArg delta.minus-emph-style} \
+        --minus-empty-line-marker-style ${lib.escapeShellArg delta.minus-empty-line-marker-style} \
+        --plus-style ${lib.escapeShellArg delta.plus-style} \
+        --plus-emph-style ${lib.escapeShellArg delta.plus-emph-style} \
+        --plus-empty-line-marker-style ${lib.escapeShellArg delta.plus-empty-line-marker-style} \
+        --line-numbers-minus-style ${delta.line-numbers-minus-style} \
+        --line-numbers-zero-style ${delta.line-numbers-zero-style} \
+        --line-numbers-plus-style ${delta.line-numbers-plus-style} \
+        --line-numbers-left-style ${delta.line-numbers-left-style} \
+        --line-numbers-right-style ${delta.line-numbers-right-style} \
+        < sample.diff > delta.out
+
+      python3 - bat.out delta.out <<'PY'
+      import pathlib
+      import re
+      import sys
+
+      extended_color = re.compile(rb"\x1b\[(?:38|48);(?:2|5);")
+      for output in sys.argv[1:]:
+          data = pathlib.Path(output).read_bytes()
+          assert b"\x1b[" in data, f"{output} did not emit styled output"
+          assert not extended_color.search(data), f"{output} emitted fixed truecolor or 256-color escapes"
+      delta_output = re.sub(r"\x1b\[[0-9;]*m", "", pathlib.Path("delta.out").read_text())
+      assert "-print" in delta_output, "delta.out omitted the removed-line marker"
+      assert "+print" in delta_output, "delta.out omitted the added-line marker"
+      PY
 
       touch "$out"
     ''
