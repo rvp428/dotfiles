@@ -154,6 +154,18 @@
     };
   glowLightStyle = pkgs.writeText "glow-flexoki-light.json" (glowStyle flexoki.variants.light glowSyntax.light);
   glowDarkStyle = pkgs.writeText "glow-flexoki-dark.json" (glowStyle flexoki.variants.dark glowSyntax.dark);
+  claudeTheme = builtins.toJSON {
+    name = "Flexoki";
+    base = "dark-ansi";
+    overrides = {
+      diffAdded = "ansi256(${toString flexoki.extendedAnsiRoles.diffAdded})";
+      diffAddedDimmed = "ansi256(${toString flexoki.extendedAnsiRoles.diffAdded})";
+      diffAddedWord = "ansi256(${toString flexoki.extendedAnsiRoles.diffAddedEmphasis})";
+      diffRemoved = "ansi256(${toString flexoki.extendedAnsiRoles.diffRemoved})";
+      diffRemovedDimmed = "ansi256(${toString flexoki.extendedAnsiRoles.diffRemoved})";
+      diffRemovedWord = "ansi256(${toString flexoki.extendedAnsiRoles.diffRemovedEmphasis})";
+    };
+  };
   glowWrapper = pkgs.writeShellApplication {
     name = "glow";
     text = ''
@@ -223,6 +235,18 @@
   renderGhosttyTheme = variant:
     lib.concatStringsSep "\n" (
       (lib.imap0 (index: color: "palette = ${toString index}=${color}") variant.ansi)
+      ++ (lib.mapAttrsToList (
+          role: index: "palette = ${toString index}=${
+            if role == "diffAdded"
+            then variant.semantic.diff.addedBackground
+            else if role == "diffAddedEmphasis"
+            then variant.semantic.diff.addedEmphasisBackground
+            else if role == "diffRemoved"
+            then variant.semantic.diff.removedBackground
+            else variant.semantic.diff.removedEmphasisBackground
+          }"
+        )
+        flexoki.extendedAnsiRoles)
       ++ [
         "background = ${variant.semantic.background}"
         "foreground = ${variant.semantic.foreground}"
@@ -242,6 +266,10 @@ in {
 
   config = {
     home.packages = [glowWrapper];
+
+    home.file = {
+      ".claude/themes/flexoki.json".text = claudeTheme;
+    };
 
     xdg.configFile = {
       "glow/glow.yml".text = ''

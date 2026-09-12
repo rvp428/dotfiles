@@ -44,6 +44,7 @@ This log separates automated configuration checks from manual visual acceptance.
 ### bat and Delta
 
 - **Automated**: bat uses the built-in `ansi` syntax theme and rejects truecolor and 256-color escape sequences. Delta combines that syntax theme with tested Flexoki truecolor diff backgrounds selected by an appearance-aware wrapper.
+- **Adjusted, pending activation**: Claude Code uses one ANSI-only custom theme. Its diff tokens reference four reserved extended palette slots (`ansi256(16)` through `ansi256(19)`), and the light/dark Ghostty themes map those slots to Delta's matching line and emphasis fills. Ghostty owns appearance switching; Claude needs no wrapper or appearance selector.
 - **Adjusted, pending activation**: Delta retains `+` and `-` markers and adds subtle light-mode green/red line fills, with stronger fills on changed spans.
 - **Pending**: no manual light-mode acceptance yet. Check representative source files, line numbers, comments, strings, keywords, added/removed gutters, bold changed spans, empty-line markers, and long diffs.
 

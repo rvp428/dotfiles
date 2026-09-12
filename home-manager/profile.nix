@@ -76,7 +76,7 @@ in {
     programs.claude-code = {
       enable = true;
       package = null;
-      settings.theme = "dark";
+      settings.theme = "custom:flexoki";
     };
   };
 }

@@ -55,6 +55,8 @@
   tmuxTheme = home: home.config.programs.tmux.extraConfig;
   fzfColors = home: home.config.programs.fzf.colors;
   batTheme = home: home.config.programs.bat.config.theme;
+  claudeTheme = home:
+    builtins.fromJSON home.config.home.file.".claude/themes/flexoki.json".text;
   deltaTheme = home: home.config.programs.git.settings.delta;
   deltaPager = home: home.config.programs.git.settings.core.pager;
   glowPackage = home: lib.findFirst (package: lib.getName package == "glow") null home.config.home.packages;
@@ -85,6 +87,12 @@ in
   (lib.hasInfix "minimum-contrast = 4.5" (themeConfig system))
   "theme check: Ghostty's minimum contrast floor changed";
   assert lib.assertMsg
+  (lib.hasInfix "palette = ${toString flexoki.extendedAnsiRoles.diffAdded}=${flexoki.variants.light.semantic.diff.addedBackground}" (builtins.readFile lightTheme)
+    && lib.hasInfix "palette = ${toString flexoki.extendedAnsiRoles.diffAddedEmphasis}=${flexoki.variants.dark.semantic.diff.addedEmphasisBackground}" (builtins.readFile darkTheme)
+    && lib.hasInfix "palette = ${toString flexoki.extendedAnsiRoles.diffRemoved}=${flexoki.variants.light.semantic.diff.removedBackground}" (builtins.readFile lightTheme)
+    && lib.hasInfix "palette = ${toString flexoki.extendedAnsiRoles.diffRemovedEmphasis}=${flexoki.variants.dark.semantic.diff.removedEmphasisBackground}" (builtins.readFile darkTheme))
+  "theme check: Ghostty themes do not populate the reserved Flexoki diff palette slots";
+  assert lib.assertMsg
   (tmuxTheme dark == tmuxTheme light && tmuxTheme light == tmuxTheme system)
   "theme check: tmux adapter unexpectedly depends on a fixed appearance";
   assert lib.assertMsg
@@ -105,6 +113,16 @@ in
   assert lib.assertMsg
   (batTheme dark == "ansi" && batTheme light == "ansi" && batTheme system == "ansi")
   "theme check: bat is not using its terminal-relative ANSI syntax theme";
+  assert lib.assertMsg
+  ((claudeTheme system).base == "dark-ansi")
+  "theme check: Claude does not inherit a terminal-relative ANSI preset";
+  assert lib.assertMsg
+  ((claudeTheme system).overrides.diffAdded
+    == "ansi256(${toString flexoki.extendedAnsiRoles.diffAdded})"
+    && (claudeTheme system).overrides.diffAddedWord == "ansi256(${toString flexoki.extendedAnsiRoles.diffAddedEmphasis})"
+    && (claudeTheme system).overrides.diffRemoved == "ansi256(${toString flexoki.extendedAnsiRoles.diffRemoved})"
+    && (claudeTheme system).overrides.diffRemovedWord == "ansi256(${toString flexoki.extendedAnsiRoles.diffRemovedEmphasis})")
+  "theme check: Claude does not use the reserved Flexoki diff palette slots";
   assert lib.assertMsg
   (deltaTheme dark == deltaTheme light && deltaTheme light == deltaTheme system)
   "theme check: Delta feature definitions unexpectedly depend on configured appearance";
@@ -168,7 +186,7 @@ in
 
       for path in sys.argv[1:]:
           theme = parse(path)
-          assert set(theme["palette"]) == set(range(16)), f"{path}: incomplete ANSI palette"
+          assert set(theme["palette"]) == set(range(20)), f"{path}: incomplete base or extended ANSI palette"
           assert all(re.fullmatch(r"#[0-9A-F]{6}", color) for color in theme["palette"].values())
           for index in range(1, 8):
               ratio = contrast(theme["palette"][index], theme["background"])

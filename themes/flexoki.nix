@@ -76,6 +76,15 @@ let
     info = "cyan";
   };
 
+  # Semantic slots in the extended terminal palette. Applications can use
+  # these indices without knowing whether Ghostty is currently light or dark.
+  extendedAnsiRoles = {
+    diffAdded = 16;
+    diffAddedEmphasis = 17;
+    diffRemoved = 18;
+    diffRemovedEmphasis = 19;
+  };
+
   light = {
     semantic = {
       background = base.paper;
@@ -177,6 +186,6 @@ let
     ];
   };
 in {
-  inherit base accents ansiRoles;
+  inherit base accents ansiRoles extendedAnsiRoles;
   variants = {inherit light dark;};
 }

@@ -225,6 +225,9 @@ in
   assert lib.assertMsg
   (!(builtins.elem "claude-code" profilePackageNames))
   "agent allowlist check: the profile unexpectedly installs Claude Code";
+  assert lib.assertMsg
+  (profile.config.programs.claude-code.settings.theme == "custom:flexoki")
+  "agent allowlist check: the profile did not select the Flexoki Claude fallback theme";
     pkgs.runCommand "agent-allowlist-check" {nativeBuildInputs = [pkgs.codex pkgs.jq];} ''
       jq -e '
         ."$schema" == "https://json.schemastore.org/claude-code-settings.json"
