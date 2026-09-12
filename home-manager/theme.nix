@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }: let
   cfg = config.dotfiles.theme;
@@ -19,6 +20,200 @@
   };
   lightThemeName = "Dotfiles Flexoki Light";
   darkThemeName = "Dotfiles Flexoki Dark";
+  glowSyntax = {
+    light = {
+      secondary = flexoki.accents.purple."600";
+      info = flexoki.accents.cyan."700";
+    };
+    dark = {
+      secondary = flexoki.accents.purple."400";
+      info = flexoki.accents.cyan."400";
+    };
+  };
+  glowStyle = variant: syntax:
+    builtins.toJSON {
+      document = {
+        block_prefix = "\n";
+        block_suffix = "\n";
+        color = variant.semantic.foreground;
+        margin = 2;
+      };
+      block_quote = {
+        indent = 1;
+        indent_token = "│ ";
+        color = variant.semantic.muted;
+      };
+      paragraph = {};
+      list.level_indent = 2;
+      heading = {
+        block_suffix = "\n";
+        color = variant.semantic.accent;
+        bold = true;
+      };
+      h1 = {
+        prefix = " ";
+        suffix = " ";
+        color = variant.cursor.foreground;
+        background_color = variant.semantic.accent;
+        bold = true;
+      };
+      h2.prefix = "## ";
+      h3.prefix = "### ";
+      h4.prefix = "#### ";
+      h5.prefix = "##### ";
+      h6 = {
+        prefix = "###### ";
+        bold = false;
+      };
+      text = {};
+      strikethrough.crossed_out = true;
+      emph.italic = true;
+      strong.bold = true;
+      hr = {
+        color = variant.semantic.muted;
+        format = "\n--------\n";
+      };
+      item.block_prefix = "• ";
+      enumeration.block_prefix = ". ";
+      task = {
+        ticked = "[✓] ";
+        unticked = "[ ] ";
+      };
+      link = {
+        color = syntax.info;
+        underline = true;
+      };
+      link_text = {
+        color = variant.semantic.accent;
+        bold = true;
+      };
+      image = {
+        color = syntax.secondary;
+        underline = true;
+      };
+      image_text = {
+        color = variant.semantic.muted;
+        format = "Image: {{.text}} →";
+      };
+      code = {
+        prefix = " ";
+        suffix = " ";
+        color = syntax.secondary;
+        background_color = variant.semantic.surface;
+      };
+      code_block = {
+        color = variant.semantic.foreground;
+        margin = 2;
+        chroma = {
+          text.color = variant.semantic.foreground;
+          error = {
+            color = variant.cursor.foreground;
+            background_color = variant.semantic.error;
+          };
+          comment.color = variant.semantic.muted;
+          comment_preproc.color = variant.semantic.warning;
+          keyword.color = variant.semantic.accent;
+          keyword_reserved.color = syntax.secondary;
+          keyword_namespace.color = syntax.secondary;
+          keyword_type.color = syntax.secondary;
+          operator.color = variant.semantic.error;
+          punctuation.color = variant.semantic.muted;
+          name = {};
+          name_builtin.color = syntax.info;
+          name_tag.color = syntax.secondary;
+          name_attribute.color = syntax.secondary;
+          name_class = {
+            color = variant.semantic.foreground;
+            underline = true;
+            bold = true;
+          };
+          name_constant.color = syntax.secondary;
+          name_decorator.color = variant.semantic.warning;
+          name_exception.color = variant.semantic.error;
+          name_function.color = variant.semantic.success;
+          name_other = {};
+          literal = {};
+          literal_number.color = syntax.info;
+          literal_date = {};
+          literal_string.color = variant.semantic.warning;
+          literal_string_escape.color = syntax.info;
+          generic_deleted.color = variant.semantic.removed;
+          generic_emph.italic = true;
+          generic_inserted.color = variant.semantic.added;
+          generic_strong.bold = true;
+          generic_subheading.color = variant.semantic.muted;
+          background.background_color = variant.semantic.surface;
+        };
+      };
+      table = {};
+      definition_list = {};
+      definition_term = {};
+      definition_description.block_prefix = "\n🠶 ";
+      html_block = {};
+      html_span = {};
+    };
+  glowLightStyle = pkgs.writeText "glow-flexoki-light.json" (glowStyle flexoki.variants.light glowSyntax.light);
+  glowDarkStyle = pkgs.writeText "glow-flexoki-dark.json" (glowStyle flexoki.variants.dark glowSyntax.dark);
+  glowWrapper = pkgs.writeShellApplication {
+    name = "glow";
+    text = ''
+      appearance=${lib.escapeShellArg cfg.appearance}
+      if [[ "$appearance" == system ]]; then
+        case "''${DOTFILES_GLOW_APPEARANCE:-}" in
+          light|dark)
+            appearance="$DOTFILES_GLOW_APPEARANCE"
+            ;;
+          *)
+            if [[ "$(/usr/bin/defaults read -g AppleInterfaceStyle 2>/dev/null || true)" == Dark ]]; then
+              appearance=dark
+            else
+              appearance=light
+            fi
+            ;;
+        esac
+      fi
+
+      if [[ "$appearance" == dark ]]; then
+        style=${lib.escapeShellArg glowDarkStyle}
+      else
+        style=${lib.escapeShellArg glowLightStyle}
+      fi
+
+      exec ${lib.getExe pkgs.glow} --style "$style" "$@"
+    '';
+  };
+  deltaFeature = appearance: "flexoki-${appearance}";
+  deltaStyle = variant: {
+    minus-style = ''syntax "${variant.semantic.diff.removedBackground}"'';
+    minus-emph-style = ''syntax bold "${variant.semantic.diff.removedEmphasisBackground}"'';
+    minus-empty-line-marker-style = ''red reverse "${variant.semantic.diff.removedBackground}"'';
+    plus-style = ''syntax "${variant.semantic.diff.addedBackground}"'';
+    plus-emph-style = ''syntax bold "${variant.semantic.diff.addedEmphasisBackground}"'';
+    plus-empty-line-marker-style = ''green reverse "${variant.semantic.diff.addedBackground}"'';
+  };
+  deltaWrapper = pkgs.writeShellApplication {
+    name = "delta-flexoki";
+    text = ''
+      appearance=${lib.escapeShellArg cfg.appearance}
+      if [[ "$appearance" == system ]]; then
+        case "''${DOTFILES_DELTA_APPEARANCE:-}" in
+          light|dark)
+            appearance="$DOTFILES_DELTA_APPEARANCE"
+            ;;
+          *)
+            if [[ "$(/usr/bin/defaults read -g AppleInterfaceStyle 2>/dev/null || true)" == Dark ]]; then
+              appearance=dark
+            else
+              appearance=light
+            fi
+            ;;
+        esac
+      fi
+
+      exec ${lib.getExe pkgs.delta} --features "${deltaFeature "$appearance"}" "$@"
+    '';
+  };
+  deltaExe = lib.getExe deltaWrapper;
   themeSelection =
     if cfg.appearance == "system"
     then "light:${lightThemeName},dark:${darkThemeName}"
@@ -46,7 +241,15 @@ in {
   };
 
   config = {
+    home.packages = [glowWrapper];
+
     xdg.configFile = {
+      "glow/glow.yml".text = ''
+        pager: true
+        width: 0
+      '';
+      "glow/styles/flexoki-light.json".source = glowLightStyle;
+      "glow/styles/flexoki-dark.json".source = glowDarkStyle;
       "ghostty/theme".text = ''
         theme = ${themeSelection}
         minimum-contrast = 4.5
@@ -93,28 +296,37 @@ in {
     };
 
     # bat's built-in ANSI theme keeps syntax highlighting tied to the terminal
-    # palette. Delta shares that theme and avoids its otherwise fixed 256-color
-    # added/removed backgrounds, so both follow Ghostty's live palette swap.
+    # palette. Delta adds subtle appearance-specific semantic backgrounds; its
+    # wrapper selects the matching feature once at the start of each command.
     programs.bat.config.theme = "ansi";
 
     programs.git.settings.delta = {
       syntax-theme = "ansi";
-      true-color = "never";
+      true-color = "always";
       detect-dark-light = "never";
-      # ANSI-relative syntax styling has no added/removed line background, so
-      # retain Git's semantic markers to keep those lines easy to scan.
       keep-plus-minus-markers = true;
-      minus-style = "syntax";
-      minus-emph-style = "syntax bold";
-      minus-empty-line-marker-style = "red reverse";
-      plus-style = "syntax";
-      plus-emph-style = "syntax bold";
-      plus-empty-line-marker-style = "green reverse";
       line-numbers-minus-style = "red";
       line-numbers-zero-style = "white";
       line-numbers-plus-style = "green";
       line-numbers-left-style = "blue";
       line-numbers-right-style = "blue";
+      "${deltaFeature "light"}" =
+        {
+          light = true;
+        }
+        // deltaStyle flexoki.variants.light;
+      "${deltaFeature "dark"}" =
+        {
+          dark = true;
+        }
+        // deltaStyle flexoki.variants.dark;
     };
+
+    programs.git.settings = {
+      core.pager = deltaExe;
+      interactive.diffFilter = "${deltaExe} --color-only";
+    };
+
+    programs.jujutsu.settings.ui.pager.command = [deltaExe];
   };
 }

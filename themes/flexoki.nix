@@ -92,6 +92,12 @@ let
       };
       added = accents.green."700";
       removed = accents.red."600";
+      diff = {
+        addedBackground = "#EEF3DF";
+        addedEmphasisBackground = "#E5EDCF";
+        removedBackground = "#F8E7E1";
+        removedEmphasisBackground = "#F4DAD2";
+      };
     };
 
     cursor = {
@@ -138,6 +144,12 @@ let
       };
       added = accents.green."400";
       removed = accents.red."300";
+      diff = {
+        addedBackground = "#20281C";
+        addedEmphasisBackground = "#242E1C";
+        removedBackground = "#2D201E";
+        removedEmphasisBackground = "#38231F";
+      };
     };
 
     cursor = {

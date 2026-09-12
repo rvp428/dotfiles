@@ -126,7 +126,6 @@ in {
           atuin
           eza
           fd # find replacement
-          glow
           haskellPackages.pandoc-cli
           htop
           ripgrep
@@ -250,10 +249,6 @@ in {
     xdg = {
       enable = true;
       userDirs.setSessionVariables = false;
-      configFile."glow/glow.yml".text = ''
-        pager: true
-        width: 0
-      '';
       configFile."ghostty/config" = lib.mkIf desktop {
         text = ''
           command = ${pkgs.zsh}/bin/zsh

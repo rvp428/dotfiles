@@ -13,7 +13,7 @@ This log separates automated configuration checks from manual visual acceptance.
 ## Appearance switching
 
 - **Observed**: Ghostty followed macOS from light mode into dark mode without regenerating the configuration.
-- **Pending**: repeat dark-to-light switching and confirm already-open Ghostty windows, tmux, fzf, bat previews, and Delta output all update as expected.
+- **Pending**: repeat dark-to-light switching and confirm already-open Ghostty windows, tmux, fzf, and bat previews update as expected. Delta and Glow select the current macOS appearance once per invocation; existing pager output and scrollback intentionally retain the colors with which they were rendered.
 
 ## Light mode
 
@@ -28,6 +28,8 @@ This log separates automated configuration checks from manual visual acceptance.
 
 - **Issue, resolved in configuration**: the initial status bar used the terminal background and was visually indistinguishable from the pane.
 - **Accepted**: after moving the status surface to ANSI bright black (`colour8`), the tmux colors were reported satisfactory.
+- **Observed**: temporarily advertising `tmux-256color` corrected Glow emphasis from reverse-video blocks to real italics.
+- **Adjusted, pending activation**: persist `tmux-256color`; remote hosts must also have that terminfo entry.
 - **Pending**: recheck active/inactive pane borders, activity and bell states, messages, and copy-mode selection in light mode.
 
 ### fzf
@@ -41,9 +43,14 @@ This log separates automated configuration checks from manual visual acceptance.
 
 ### bat and Delta
 
-- **Automated**: both use the built-in `ansi` syntax theme and tests reject truecolor and 256-color escape sequences.
-- **Adjusted, pending activation**: Delta retains `+` and `-` markers so added and removed lines remain scannable when ANSI-relative syntax styling supplies no full-line background.
+- **Automated**: bat uses the built-in `ansi` syntax theme and rejects truecolor and 256-color escape sequences. Delta combines that syntax theme with tested Flexoki truecolor diff backgrounds selected by an appearance-aware wrapper.
+- **Adjusted, pending activation**: Delta retains `+` and `-` markers and adds subtle light-mode green/red line fills, with stronger fills on changed spans.
 - **Pending**: no manual light-mode acceptance yet. Check representative source files, line numbers, comments, strings, keywords, added/removed gutters, bold changed spans, empty-line markers, and long diffs.
+
+### Glow
+
+- **Adjusted, pending activation**: an appearance-aware wrapper selects generated Flexoki light/dark Glamour styles once per invocation. Light mode uses the paper canvas, blue headings, neutral inline-code surfaces, and semantic syntax colors.
+- **Pending**: visually check headings, emphasis, links, inline code, fenced code, tables, and pager behavior after activation.
 
 ## Dark mode
 
@@ -59,6 +66,7 @@ This log separates automated configuration checks from manual visual acceptance.
 ### tmux
 
 - **Observed**: the bright-black status surface is visibly distinct from the dark terminal background.
+- **Adjusted, pending activation**: advertise `tmux-256color` so applications can render italics rather than reverse-video fallback.
 - **Pending**: explicit acceptance of status-bar intensity, current window, borders, messages, copy mode, activity, and bell states in dark mode.
 
 ### fzf
@@ -68,8 +76,13 @@ This log separates automated configuration checks from manual visual acceptance.
 
 ### bat and Delta
 
-- **Adjusted, pending activation**: Delta retains `+` and `-` markers so added and removed lines remain scannable without appearance-specific background fills.
+- **Adjusted, pending activation**: Delta retains `+` and `-` markers and adds subtle dark-mode green/red line fills, with stronger fills on changed spans.
 - **Pending**: manual dark-mode acceptance. Use representative source and diff samples and confirm that ANSI-only highlighting provides enough token and added/removed distinction.
+
+### Glow
+
+- **Adjusted, pending activation**: the dark Glamour style uses the Flexoki black canvas, blue headings, base-950 inline-code surfaces, and matching semantic syntax colors.
+- **Pending**: manual dark-mode acceptance and an appearance switch followed by a fresh Glow invocation.
 
 ## Automated validation completed
 
@@ -78,7 +91,8 @@ This log separates automated configuration checks from manual visual acceptance.
 - Ghostty light, dark, and system theme selection evaluates successfully.
 - Generated tmux configuration parses with tmux and contains no fixed RGB colors.
 - Generated fzf options parse with fzf and remain ANSI-relative.
-- bat and Delta emit styled output without truecolor or 256-color escape sequences.
+- bat emits ANSI-only styled output; the Delta wrapper emits the expected light and dark Flexoki truecolor backgrounds and retains added/removed markers.
+- Glow's wrapper emits the expected light and dark backgrounds, preserves real italic emphasis under `tmux-256color`, and avoids reverse-video fallback.
 - All-system flake evaluation passes.
 - A non-activating nix-darwin build with the dotfiles path override passes.
 
@@ -87,5 +101,5 @@ This log separates automated configuration checks from manual visual acceptance.
 1. Continue dark-mode verification, starting with the revised fzf current row.
 2. Isolate fzf resize corruption using the fullscreen/inline/border/terminal matrix.
 3. Compare the current Flexoki-black canvas with a temporary base-950 background before changing the committed palette.
-4. Verify bat and Delta using representative source files and real diffs.
+4. Verify bat and Delta using representative source files and real diffs, including a fresh Delta invocation after changing macOS appearance.
 5. When macOS returns to light mode, complete the pending light checks rather than assuming dark-mode acceptance transfers.

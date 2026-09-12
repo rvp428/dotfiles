@@ -20,6 +20,7 @@
   isHex = value: builtins.match "^#[0-9A-F]{6}$" value != null;
   validVariant = variant:
     builtins.all (role: isHex variant.semantic.${role}) roles
+    && builtins.all isHex (builtins.attrValues variant.semantic.diff)
     && isHex variant.semantic.selection.background
     && isHex variant.semantic.selection.foreground
     && isHex variant.cursor.background
@@ -42,6 +43,7 @@
           dotfiles.theme = {inherit appearance;};
           programs.bat.enable = true;
           programs.fzf.enable = true;
+          programs.git.enable = true;
         }
       ];
     };
@@ -54,9 +56,17 @@
   fzfColors = home: home.config.programs.fzf.colors;
   batTheme = home: home.config.programs.bat.config.theme;
   deltaTheme = home: home.config.programs.git.settings.delta;
+  deltaPager = home: home.config.programs.git.settings.core.pager;
+  glowPackage = home: lib.findFirst (package: lib.getName package == "glow") null home.config.home.packages;
+  glowExe = home: lib.getExe (glowPackage home);
+  glowConfig = home: home.config.xdg.configFile."glow/glow.yml".text;
+  glowLightStyle = home: home.config.xdg.configFile."glow/styles/flexoki-light.json".source;
+  glowDarkStyle = home: home.config.xdg.configFile."glow/styles/flexoki-dark.json".source;
+  gitConfig = system.config.xdg.configFile."git/config".source;
   lightTheme = system.config.xdg.configFile."ghostty/themes/Dotfiles Flexoki Light".source;
   darkTheme = system.config.xdg.configFile."ghostty/themes/Dotfiles Flexoki Dark".source;
   tmuxThemeFile = pkgs.writeText "tmux-theme.conf" (tmuxTheme system);
+  tmuxBaseConfig = builtins.readFile ../tmux/tmux.conf;
   fzfDefaultOptions = system.config.home.sessionVariables.FZF_DEFAULT_OPTS;
   delta = deltaTheme system;
 in
@@ -84,6 +94,9 @@ in
   (lib.hasInfix ''set -g status-style "bg=colour8,fg=default"'' (tmuxTheme system))
   "theme check: tmux status surface is not distinct from the terminal background";
   assert lib.assertMsg
+  (lib.hasInfix ''set -g default-terminal "tmux-256color"'' tmuxBaseConfig)
+  "theme check: tmux does not advertise its native italic-capable terminfo";
+  assert lib.assertMsg
   (fzfColors dark == fzfColors light && fzfColors light == fzfColors system)
   "theme check: fzf adapter unexpectedly depends on a fixed appearance";
   assert lib.assertMsg
@@ -94,18 +107,34 @@ in
   "theme check: bat is not using its terminal-relative ANSI syntax theme";
   assert lib.assertMsg
   (deltaTheme dark == deltaTheme light && deltaTheme light == deltaTheme system)
-  "theme check: Delta adapter unexpectedly depends on a fixed appearance";
+  "theme check: Delta feature definitions unexpectedly depend on configured appearance";
   assert lib.assertMsg
-  (delta.syntax-theme == "ansi" && delta.true-color == "never" && delta.detect-dark-light == "never")
-  "theme check: Delta is not constrained to terminal-relative ANSI colors";
+  (delta.syntax-theme == "ansi" && delta.true-color == "always" && delta.detect-dark-light == "never")
+  "theme check: Delta syntax or appearance selection changed";
   assert lib.assertMsg
   delta.keep-plus-minus-markers
   "theme check: Delta does not retain added/removed line markers";
+  assert lib.assertMsg
+  (lib.hasInfix flexoki.variants.light.semantic.diff.addedBackground delta.flexoki-light.plus-style
+    && lib.hasInfix flexoki.variants.light.semantic.diff.removedBackground delta.flexoki-light.minus-style
+    && lib.hasInfix flexoki.variants.dark.semantic.diff.addedBackground delta.flexoki-dark.plus-style
+    && lib.hasInfix flexoki.variants.dark.semantic.diff.removedBackground delta.flexoki-dark.minus-style)
+  "theme check: Delta features do not use the Flexoki diff backgrounds";
+  assert lib.assertMsg
+  (glowPackage system
+    != null
+    && glowConfig system
+    == ''
+      pager: true
+      width: 0
+    '')
+  "theme check: Glow wrapper or base configuration is missing";
     pkgs.runCommand "theme-check" {
       nativeBuildInputs = [
         pkgs.bat
         pkgs.delta
         pkgs.fzf
+        pkgs.less
         pkgs.python3
         pkgs.tmux
       ];
@@ -148,6 +177,20 @@ in
           assert contrast(theme["selection-foreground"], theme["selection-background"]) >= 4.5
       PY
 
+      python3 - ${glowLightStyle system} ${glowDarkStyle system} <<'PY'
+      import json
+      import sys
+
+      light, dark = (json.load(open(path)) for path in sys.argv[1:])
+      assert light["document"]["color"] == "${flexoki.variants.light.semantic.foreground}"
+      assert dark["document"]["color"] == "${flexoki.variants.dark.semantic.foreground}"
+      assert light["h1"]["background_color"] == "${flexoki.variants.light.semantic.accent}"
+      assert dark["h1"]["background_color"] == "${flexoki.variants.dark.semantic.accent}"
+      assert light["code"]["background_color"] == "${flexoki.variants.light.semantic.surface}"
+      assert dark["code"]["background_color"] == "${flexoki.variants.dark.semantic.surface}"
+      assert light["emph"]["italic"] and dark["emph"]["italic"]
+      PY
+
       tmux -S "$TMPDIR/tmux-theme-check.sock" -f ${tmuxThemeFile} new-session -d
       tmux -S "$TMPDIR/tmux-theme-check.sock" kill-server
 
@@ -161,6 +204,14 @@ in
       PY
       bat --color=always --style=plain --theme=${batTheme system} sample.py > bat.out
 
+      cat > sample.md <<'MARKDOWN'
+      # Flexoki Glow
+
+      Text with *emphasis* and `inline code`.
+      MARKDOWN
+      HOME="$TMPDIR" XDG_CONFIG_HOME="$TMPDIR" TERM=tmux-256color COLORTERM=truecolor DOTFILES_GLOW_APPEARANCE=light ${glowExe system} --config /dev/null --pager=false < sample.md > glow-light.out
+      HOME="$TMPDIR" XDG_CONFIG_HOME="$TMPDIR" TERM=tmux-256color COLORTERM=truecolor DOTFILES_GLOW_APPEARANCE=dark ${glowExe system} --config /dev/null --pager=false < sample.md > glow-dark.out
+
       cat > sample.diff <<'DIFF'
       diff --git a/sample.py b/sample.py
       --- a/sample.py
@@ -169,36 +220,53 @@ in
       -print("old")
       +print("new")
       DIFF
-      delta --color-only \
-        --syntax-theme ${delta.syntax-theme} \
-        --true-color ${delta.true-color} \
-        --detect-dark-light ${delta.detect-dark-light} \
-        --minus-style ${lib.escapeShellArg delta.minus-style} \
-        --minus-emph-style ${lib.escapeShellArg delta.minus-emph-style} \
-        --minus-empty-line-marker-style ${lib.escapeShellArg delta.minus-empty-line-marker-style} \
-        --plus-style ${lib.escapeShellArg delta.plus-style} \
-        --plus-emph-style ${lib.escapeShellArg delta.plus-emph-style} \
-        --plus-empty-line-marker-style ${lib.escapeShellArg delta.plus-empty-line-marker-style} \
-        --line-numbers-minus-style ${delta.line-numbers-minus-style} \
-        --line-numbers-zero-style ${delta.line-numbers-zero-style} \
-        --line-numbers-plus-style ${delta.line-numbers-plus-style} \
-        --line-numbers-left-style ${delta.line-numbers-left-style} \
-        --line-numbers-right-style ${delta.line-numbers-right-style} \
-        < sample.diff > delta.out
+      DOTFILES_DELTA_APPEARANCE=light ${deltaPager system} --config ${gitConfig} --color-only < sample.diff > delta-light.out
+      DOTFILES_DELTA_APPEARANCE=dark ${deltaPager system} --config ${gitConfig} --color-only < sample.diff > delta-dark.out
 
-      python3 - bat.out delta.out <<'PY'
+      python3 - bat.out delta-light.out delta-dark.out glow-light.out glow-dark.out <<'PY'
       import pathlib
       import re
       import sys
 
       extended_color = re.compile(rb"\x1b\[(?:38|48);(?:2|5);")
-      for output in sys.argv[1:]:
+      bat_output = pathlib.Path(sys.argv[1]).read_bytes()
+      assert b"\x1b[" in bat_output, "bat.out did not emit styled output"
+      assert not extended_color.search(bat_output), "bat.out emitted a fixed truecolor or 256-color escape"
+
+      expected_backgrounds = {
+          "delta-light.out": ("${flexoki.variants.light.semantic.diff.addedBackground}", "${flexoki.variants.light.semantic.diff.removedBackground}"),
+          "delta-dark.out": ("${flexoki.variants.dark.semantic.diff.addedBackground}", "${flexoki.variants.dark.semantic.diff.removedBackground}"),
+      }
+
+      def background_escape(color):
+          red, green, blue = (int(color[index:index + 2], 16) for index in (1, 3, 5))
+          return f"\x1b[48;2;{red};{green};{blue}m".encode()
+
+      def background_params(color):
+          red, green, blue = (int(color[index:index + 2], 16) for index in (1, 3, 5))
+          return f"48;2;{red};{green};{blue}".encode()
+
+      for output in sys.argv[2:]:
+          if output.startswith("glow-"):
+              continue
           data = pathlib.Path(output).read_bytes()
-          assert b"\x1b[" in data, f"{output} did not emit styled output"
-          assert not extended_color.search(data), f"{output} emitted fixed truecolor or 256-color escapes"
-      delta_output = re.sub(r"\x1b\[[0-9;]*m", "", pathlib.Path("delta.out").read_text())
-      assert "-print" in delta_output, "delta.out omitted the removed-line marker"
-      assert "+print" in delta_output, "delta.out omitted the added-line marker"
+          for color in expected_backgrounds[output]:
+              assert background_escape(color) in data, f"{output} omitted background {color}"
+          plain = re.sub(r"\x1b\[[0-9;]*m", "", data.decode())
+          assert "-print" in plain, f"{output} omitted the removed-line marker"
+          assert "+print" in plain, f"{output} omitted the added-line marker"
+
+      glow_backgrounds = {
+          "glow-light.out": ("${flexoki.variants.light.semantic.accent}", "${flexoki.variants.light.semantic.surface}"),
+          "glow-dark.out": ("${flexoki.variants.dark.semantic.accent}", "${flexoki.variants.dark.semantic.surface}"),
+      }
+      for output in sys.argv[4:]:
+          data = pathlib.Path(output).read_bytes()
+          for color in glow_backgrounds[output]:
+              assert background_params(color) in data, f"{output} omitted background {color}"
+          sgr = re.findall(rb"\x1b\[([0-9;]*)m", data)
+          assert any(params.split(b";")[-1] == b"3" for params in sgr), f"{output} omitted italic emphasis"
+          assert not any(params.split(b";")[-1] == b"7" for params in sgr), f"{output} used reverse video for emphasis"
       PY
 
       touch "$out"

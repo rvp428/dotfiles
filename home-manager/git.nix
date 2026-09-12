@@ -57,7 +57,6 @@ in {
           user = userIdentity;
 
           ui = {
-            pager.command = ["delta"];
             diff-formatter = ":git";
             diff-editor = "meld-3";
             merge-editor = "meld";
@@ -116,8 +115,6 @@ in {
             meld = "difftool -t meld -y";
           };
 
-          core.pager = "delta";
-          interactive.diffFilter = "delta --color-only";
           pull.rebase = true;
           init.defaultBranch = "main";
 
