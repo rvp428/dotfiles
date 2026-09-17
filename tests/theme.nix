@@ -72,6 +72,12 @@
   fzfDefaultOptions = system.config.home.sessionVariables.FZF_DEFAULT_OPTS;
   delta = deltaTheme system;
 in
+  assert lib.assertMsg
+  (builtins.sort builtins.lessThan (builtins.attrValues flexoki.ansiIndices) == lib.range 0 15)
+  "theme check: standard ANSI name-to-index mapping is incomplete";
+  assert lib.assertMsg
+  (builtins.all (color: color == "default" || builtins.hasAttr color flexoki.ansiIndices) (builtins.attrValues flexoki.ansiRoles))
+  "theme check: a semantic ANSI role does not resolve to a standard color";
   assert lib.assertMsg (validVariant flexoki.variants.light) "theme check: light semantic roles or ANSI colors are invalid";
   assert lib.assertMsg (validVariant flexoki.variants.dark) "theme check: dark semantic roles or ANSI colors are invalid";
   assert lib.assertMsg
@@ -186,7 +192,7 @@ in
 
       for path in sys.argv[1:]:
           theme = parse(path)
-          assert set(theme["palette"]) == set(range(20)), f"{path}: incomplete base or extended ANSI palette"
+          assert set(theme["palette"]) == set(range(22)), f"{path}: incomplete base or extended ANSI palette"
           assert all(re.fullmatch(r"#[0-9A-F]{6}", color) for color in theme["palette"].values())
           for index in range(1, 8):
               ratio = contrast(theme["palette"][index], theme["background"])
@@ -200,12 +206,18 @@ in
       import sys
 
       light, dark = (json.load(open(path)) for path in sys.argv[1:])
-      assert light["document"]["color"] == "${flexoki.variants.light.semantic.foreground}"
-      assert dark["document"]["color"] == "${flexoki.variants.dark.semantic.foreground}"
-      assert light["h1"]["background_color"] == "${flexoki.variants.light.semantic.accent}"
-      assert dark["h1"]["background_color"] == "${flexoki.variants.dark.semantic.accent}"
-      assert light["code"]["background_color"] == "${flexoki.variants.light.semantic.surface}"
-      assert dark["code"]["background_color"] == "${flexoki.variants.dark.semantic.surface}"
+      non_chroma = lambda style: {key: value for key, value in style.items() if key != "code_block"} | {
+          "code_block": {key: value for key, value in style["code_block"].items() if key != "chroma"}
+      }
+      assert non_chroma(light) == non_chroma(dark)
+      assert "color" not in light["document"] and "color" not in dark["document"]
+      assert light["h1"]["background_color"] == dark["h1"]["background_color"] == "4"
+      assert light["h1"]["color"] == dark["h1"]["color"] == "${toString flexoki.extendedAnsiRoles.inverseForeground}"
+      assert light["code"]["background_color"] == dark["code"]["background_color"] == "${toString flexoki.extendedAnsiRoles.subtleSurface}"
+      assert light["code_block"]["chroma"]["keyword"]["color"] == "${flexoki.variants.light.semantic.accent}"
+      assert dark["code_block"]["chroma"]["keyword"]["color"] == "${flexoki.variants.dark.semantic.accent}"
+      assert light["code_block"]["chroma"]["background"]["background_color"] == "${flexoki.variants.light.semantic.surface}"
+      assert dark["code_block"]["chroma"]["background"]["background_color"] == "${flexoki.variants.dark.semantic.surface}"
       assert light["emph"]["italic"] and dark["emph"]["italic"]
       PY
 
@@ -274,15 +286,12 @@ in
           assert "-print" in plain, f"{output} omitted the removed-line marker"
           assert "+print" in plain, f"{output} omitted the added-line marker"
 
-      glow_backgrounds = {
-          "glow-light.out": ("${flexoki.variants.light.semantic.accent}", "${flexoki.variants.light.semantic.surface}"),
-          "glow-dark.out": ("${flexoki.variants.dark.semantic.accent}", "${flexoki.variants.dark.semantic.surface}"),
-      }
       for output in sys.argv[4:]:
           data = pathlib.Path(output).read_bytes()
-          for color in glow_backgrounds[output]:
-              assert background_params(color) in data, f"{output} omitted background {color}"
           sgr = re.findall(rb"\x1b\[([0-9;]*)m", data)
+          assert any(b"44" in params.split(b";") for params in sgr), f"{output} omitted ANSI blue background"
+          index = ${toString flexoki.extendedAnsiRoles.subtleSurface}
+          assert f"48;5;{index}".encode() in data, f"{output} omitted ANSI background {index}"
           assert any(params.split(b";")[-1] == b"3" for params in sgr), f"{output} omitted italic emphasis"
           assert not any(params.split(b";")[-1] == b"7" for params in sgr), f"{output} used reverse video for emphasis"
       PY

@@ -7,17 +7,12 @@
   cfg = config.dotfiles.theme;
   flexoki = import ../themes/flexoki.nix;
   ansi = flexoki.ansiRoles;
-  tmuxAnsi = {
-    ${ansi.foreground} = "default";
-    ${ansi.surface} = "colour8";
-    ${ansi.muted} = "colour7";
-    ${ansi.error} = "colour1";
-    ${ansi.success} = "colour2";
-    ${ansi.warning} = "colour3";
-    ${ansi.accent} = "colour4";
-    ${ansi.secondary} = "colour5";
-    ${ansi.info} = "colour6";
-  };
+  ansiIndex = role: builtins.getAttr (builtins.getAttr role ansi) flexoki.ansiIndices;
+  tmuxColor = color:
+    if color == "default"
+    then "default"
+    else "colour${toString (builtins.getAttr color flexoki.ansiIndices)}";
+  tmuxAnsi = builtins.mapAttrs (_role: color: tmuxColor color) ansi;
   lightThemeName = "Dotfiles Flexoki Light";
   darkThemeName = "Dotfiles Flexoki Dark";
   glowSyntax = {
@@ -30,31 +25,38 @@
       info = flexoki.accents.cyan."400";
     };
   };
+  glowAnsi = {
+    muted = toString (ansiIndex "muted");
+    accent = toString (ansiIndex "accent");
+    secondary = toString (ansiIndex "secondary");
+    info = toString (ansiIndex "info");
+    inverseForeground = toString flexoki.extendedAnsiRoles.inverseForeground;
+    subtleSurface = toString flexoki.extendedAnsiRoles.subtleSurface;
+  };
   glowStyle = variant: syntax:
     builtins.toJSON {
       document = {
         block_prefix = "\n";
         block_suffix = "\n";
-        color = variant.semantic.foreground;
         margin = 2;
       };
       block_quote = {
         indent = 1;
         indent_token = "│ ";
-        color = variant.semantic.muted;
+        color = glowAnsi.muted;
       };
       paragraph = {};
       list.level_indent = 2;
       heading = {
         block_suffix = "\n";
-        color = variant.semantic.accent;
+        color = glowAnsi.accent;
         bold = true;
       };
       h1 = {
         prefix = " ";
         suffix = " ";
-        color = variant.cursor.foreground;
-        background_color = variant.semantic.accent;
+        color = glowAnsi.inverseForeground;
+        background_color = glowAnsi.accent;
         bold = true;
       };
       h2.prefix = "## ";
@@ -70,7 +72,7 @@
       emph.italic = true;
       strong.bold = true;
       hr = {
-        color = variant.semantic.muted;
+        color = glowAnsi.muted;
         format = "\n--------\n";
       };
       item.block_prefix = "• ";
@@ -80,29 +82,28 @@
         unticked = "[ ] ";
       };
       link = {
-        color = syntax.info;
+        color = glowAnsi.info;
         underline = true;
       };
       link_text = {
-        color = variant.semantic.accent;
+        color = glowAnsi.accent;
         bold = true;
       };
       image = {
-        color = syntax.secondary;
+        color = glowAnsi.secondary;
         underline = true;
       };
       image_text = {
-        color = variant.semantic.muted;
+        color = glowAnsi.muted;
         format = "Image: {{.text}} →";
       };
       code = {
         prefix = " ";
         suffix = " ";
-        color = syntax.secondary;
-        background_color = variant.semantic.surface;
+        color = glowAnsi.secondary;
+        background_color = glowAnsi.subtleSurface;
       };
       code_block = {
-        color = variant.semantic.foreground;
         margin = 2;
         chroma = {
           text.color = variant.semantic.foreground;
@@ -226,6 +227,15 @@
     '';
   };
   deltaExe = lib.getExe deltaWrapper;
+  extendedAnsiColor = variant: role:
+    builtins.getAttr role {
+      diffAdded = variant.semantic.diff.addedBackground;
+      diffAddedEmphasis = variant.semantic.diff.addedEmphasisBackground;
+      diffRemoved = variant.semantic.diff.removedBackground;
+      diffRemovedEmphasis = variant.semantic.diff.removedEmphasisBackground;
+      inverseForeground = variant.cursor.foreground;
+      subtleSurface = variant.semantic.surface;
+    };
   themeSelection =
     if cfg.appearance == "system"
     then "light:${lightThemeName},dark:${darkThemeName}"
@@ -235,17 +245,7 @@
   renderGhosttyTheme = variant:
     lib.concatStringsSep "\n" (
       (lib.imap0 (index: color: "palette = ${toString index}=${color}") variant.ansi)
-      ++ (lib.mapAttrsToList (
-          role: index: "palette = ${toString index}=${
-            if role == "diffAdded"
-            then variant.semantic.diff.addedBackground
-            else if role == "diffAddedEmphasis"
-            then variant.semantic.diff.addedEmphasisBackground
-            else if role == "diffRemoved"
-            then variant.semantic.diff.removedBackground
-            else variant.semantic.diff.removedEmphasisBackground
-          }"
-        )
+      ++ (lib.mapAttrsToList (role: index: "palette = ${toString index}=${extendedAnsiColor variant role}")
         flexoki.extendedAnsiRoles)
       ++ [
         "background = ${variant.semantic.background}"
@@ -290,15 +290,15 @@ in {
     # the actual colors, so its live system-appearance switch remains the only
     # light/dark switching mechanism.
     programs.tmux.extraConfig = lib.mkAfter ''
-      set -g status-style "bg=${tmuxAnsi.${ansi.surface}},fg=${tmuxAnsi.${ansi.foreground}}"
-      set -g window-status-style "bg=${tmuxAnsi.${ansi.surface}},fg=${tmuxAnsi.${ansi.foreground}}"
-      set -g window-status-current-style "bg=${tmuxAnsi.${ansi.surface}},fg=${tmuxAnsi.${ansi.accent}},bold"
-      set -g window-status-activity-style "bg=${tmuxAnsi.${ansi.surface}},fg=${tmuxAnsi.${ansi.warning}},bold"
-      set -g window-status-bell-style "bg=${tmuxAnsi.${ansi.surface}},fg=${tmuxAnsi.${ansi.error}},bold"
-      set -g message-style "bg=${tmuxAnsi.${ansi.background}},fg=${tmuxAnsi.${ansi.warning}},bold"
-      set -g message-command-style "bg=${tmuxAnsi.${ansi.background}},fg=${tmuxAnsi.${ansi.info}}"
-      setw -g pane-border-style "fg=${tmuxAnsi.${ansi.muted}}"
-      setw -g pane-active-border-style "fg=${tmuxAnsi.${ansi.accent}}"
+      set -g status-style "bg=${tmuxAnsi.surface},fg=${tmuxAnsi.foreground}"
+      set -g window-status-style "bg=${tmuxAnsi.surface},fg=${tmuxAnsi.foreground}"
+      set -g window-status-current-style "bg=${tmuxAnsi.surface},fg=${tmuxAnsi.accent},bold"
+      set -g window-status-activity-style "bg=${tmuxAnsi.surface},fg=${tmuxAnsi.warning},bold"
+      set -g window-status-bell-style "bg=${tmuxAnsi.surface},fg=${tmuxAnsi.error},bold"
+      set -g message-style "bg=${tmuxAnsi.background},fg=${tmuxAnsi.warning},bold"
+      set -g message-command-style "bg=${tmuxAnsi.background},fg=${tmuxAnsi.info}"
+      setw -g pane-border-style "fg=${tmuxAnsi.muted}"
+      setw -g pane-active-border-style "fg=${tmuxAnsi.accent}"
       setw -g mode-style "reverse"
     '';
 

@@ -50,7 +50,7 @@ This log separates automated configuration checks from manual visual acceptance.
 
 ### Glow
 
-- **Adjusted, pending activation**: an appearance-aware wrapper selects generated Flexoki light/dark Glamour styles once per invocation. Light mode uses the paper canvas, blue headings, neutral inline-code surfaces, and semantic syntax colors.
+- **Adjusted, pending activation**: shared Markdown chrome uses terminal-relative ANSI colors while an appearance-aware wrapper selects the remaining light/dark Chroma syntax map once per invocation. Light mode uses the paper canvas, blue headings, neutral inline-code surfaces, and semantic syntax colors.
 - **Pending**: visually check headings, emphasis, links, inline code, fenced code, tables, and pager behavior after activation.
 
 ## Dark mode
@@ -82,7 +82,7 @@ This log separates automated configuration checks from manual visual acceptance.
 
 ### Glow
 
-- **Adjusted, pending activation**: the dark Glamour style uses the Flexoki black canvas, blue headings, base-950 inline-code surfaces, and matching semantic syntax colors.
+- **Adjusted, pending activation**: the dark Glamour style inherits its Flexoki black canvas and ANSI-relative Markdown chrome from Ghostty; its appearance-specific Chroma map supplies matching semantic syntax colors.
 - **Pending**: manual dark-mode acceptance and an appearance switch followed by a fresh Glow invocation.
 
 ## Automated validation completed
@@ -93,7 +93,7 @@ This log separates automated configuration checks from manual visual acceptance.
 - Generated tmux configuration parses with tmux and contains no fixed RGB colors.
 - Generated fzf options parse with fzf and remain ANSI-relative.
 - bat emits ANSI-only styled output; the Delta wrapper emits the expected light and dark Flexoki truecolor backgrounds and retains added/removed markers.
-- Glow's wrapper emits the expected light and dark backgrounds, preserves real italic emphasis under `tmux-256color`, and avoids reverse-video fallback.
+- Glow emits terminal-relative Markdown backgrounds alongside the expected light/dark Chroma maps, preserves real italic emphasis under `tmux-256color`, and avoids reverse-video fallback.
 - All-system flake evaluation passes.
 - A non-activating nix-darwin build with the dotfiles path override passes.
 
