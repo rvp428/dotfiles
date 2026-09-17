@@ -282,6 +282,25 @@
           enable = true;
           settings.experimental-features = ["nix-command" "flakes"];
 
+          optimise = {
+            automatic = true;
+            interval = {
+              Weekday = 0;
+              Hour = 3;
+              Minute = 0;
+            };
+          };
+
+          gc = {
+            automatic = true;
+            interval = {
+              Weekday = 0;
+              Hour = 4;
+              Minute = 0;
+            };
+            options = "--delete-older-than 30d";
+          };
+
           linux-builder = {
             enable = cfg.linuxBuilder.enable;
             ephemeral = cfg.linuxBuilder.ephemeral;
