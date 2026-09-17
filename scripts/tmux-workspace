@@ -1,0 +1,60 @@
+#!/bin/sh
+
+set -eu
+
+session_name="${1:-work}"
+
+dotfiles_dir="${HOME}/dotfiles"
+nix_darwin_dir="${HOME}/.config/nix-darwin"
+docs_dir="${HOME}/docs"
+backend_dir="${HOME}/src/backend"
+backend_wt_dir="${HOME}/src/backend-wt"
+
+for directory in \
+  "$dotfiles_dir" \
+  "$nix_darwin_dir" \
+  "$docs_dir" \
+  "$backend_dir" \
+  "$backend_wt_dir"; do
+  if [ ! -d "$directory" ]; then
+    printf 'tmux-workspace: directory does not exist: %s\n' "$directory" >&2
+    exit 1
+  fi
+done
+
+if [ -n "${TMUX_WORKSPACE_SOCKET:-}" ]; then
+  tmux_command() {
+    command tmux -L "$TMUX_WORKSPACE_SOCKET" "$@"
+  }
+else
+  tmux_command() {
+    command tmux "$@"
+  }
+fi
+
+if ! tmux_command has-session -t "=$session_name" 2>/dev/null; then
+  tmux_command new-session -d -s "$session_name" -n dotfiles -c "$dotfiles_dir"
+
+  # The shared tmux configuration starts windows at 1. Move the initial window
+  # so this workspace always has the requested stable indices 0 through 4.
+  initial_index="$(tmux_command display-message -p -t "$session_name:dotfiles" '#{window_index}')"
+  if [ "$initial_index" != 0 ]; then
+    tmux_command move-window -s "$session_name:$initial_index" -t "$session_name:0"
+  fi
+
+  tmux_command split-window -h -t "$session_name:0" -c "$nix_darwin_dir"
+  tmux_command new-window -t "$session_name:1" -n docs -c "$docs_dir"
+  tmux_command new-window -t "$session_name:2" -n backend -c "$backend_dir"
+  tmux_command new-window -t "$session_name:3" -n backend-wt -c "$backend_wt_dir"
+  tmux_command new-window -t "$session_name:4" -n investigate -c "$backend_dir"
+  tmux_command select-window -t "$session_name:0"
+  tmux_command select-pane -t "$session_name:0.1"
+fi
+
+if [ "${TMUX_WORKSPACE_NO_ATTACH:-0}" = 1 ]; then
+  exit 0
+elif [ -n "${TMUX:-}" ]; then
+  tmux_command switch-client -t "=$session_name"
+else
+  tmux_command attach-session -t "=$session_name"
+fi

@@ -19,6 +19,11 @@ in {
       source = ../fish;
       recursive = true;
     };
+
+    ".local/bin/tmux-workspace" = {
+      source = ../scripts/tmux-workspace;
+      executable = true;
+    };
   };
 
   programs = {
@@ -48,6 +53,7 @@ in {
         la = "eza -la";
         lt = "eza --tree --level=2";
         k = "kubectl";
+        tw = "tmux-workspace";
 
         ga = "git add";
         gaa = "git add --all";
