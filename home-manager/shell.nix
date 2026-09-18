@@ -24,6 +24,11 @@ in {
       source = ../scripts/tmux-workspace;
       executable = true;
     };
+
+    ".local/bin/theme-reload" = {
+      source = ../scripts/theme-reload;
+      executable = true;
+    };
   };
 
   programs = {

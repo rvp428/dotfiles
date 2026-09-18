@@ -1,0 +1,34 @@
+#!/bin/sh
+
+set -u
+
+status=0
+
+if /usr/bin/pkill -USR2 -x ghostty; then
+  printf 'theme-reload: reloaded Ghostty configuration\n'
+else
+  printf 'theme-reload: could not reload Ghostty; ensure it is running\n' >&2
+  status=1
+fi
+
+tmux_config="${XDG_CONFIG_HOME:-${HOME}/.config}/tmux/tmux.conf"
+
+if [ -n "${TMUX:-}" ]; then
+  if command tmux source-file "$tmux_config"; then
+    printf 'theme-reload: reloaded the current tmux server\n'
+  else
+    printf 'theme-reload: could not reload the current tmux server\n' >&2
+    status=1
+  fi
+elif command tmux has-session 2>/dev/null; then
+  if command tmux source-file "$tmux_config"; then
+    printf 'theme-reload: reloaded the default tmux server\n'
+  else
+    printf 'theme-reload: could not reload the default tmux server\n' >&2
+    status=1
+  fi
+else
+  printf 'theme-reload: no current or default tmux server to reload\n'
+fi
+
+exit "$status"
