@@ -2,8 +2,6 @@
 
 set -eu
 
-session_name="${1:-work}"
-
 dotfiles_dir="${HOME}/dotfiles"
 nix_darwin_dir="${HOME}/.config/nix-darwin"
 docs_dir="${HOME}/docs"
@@ -32,29 +30,33 @@ else
   }
 fi
 
-if ! tmux_command has-session -t "=$session_name" 2>/dev/null; then
-  tmux_command new-session -d -s "$session_name" -n dotfiles -c "$dotfiles_dir"
+if ! tmux_command has-session -t '=dotfiles' 2>/dev/null; then
+  tmux_command new-session -d -s dotfiles -n dotfiles -c "$dotfiles_dir"
+  dotfiles_pane="$(tmux_command display-message -p -t 'dotfiles:dotfiles' '#{pane_id}')"
+  tmux_command split-window -h -t 'dotfiles:dotfiles' -c "$nix_darwin_dir"
+  tmux_command select-pane -t "$dotfiles_pane"
+fi
 
-  # The shared tmux configuration starts windows at 1. Move the initial window
-  # so this workspace always has the requested stable indices 0 through 4.
-  initial_index="$(tmux_command display-message -p -t "$session_name:dotfiles" '#{window_index}')"
-  if [ "$initial_index" != 0 ]; then
-    tmux_command move-window -s "$session_name:$initial_index" -t "$session_name:0"
-  fi
+if ! tmux_command has-session -t '=docs' 2>/dev/null; then
+  tmux_command new-session -d -s docs -n docs -c "$docs_dir"
+fi
 
-  tmux_command split-window -h -t "$session_name:0" -c "$nix_darwin_dir"
-  tmux_command new-window -t "$session_name:1" -n docs -c "$docs_dir"
-  tmux_command new-window -t "$session_name:2" -n backend -c "$backend_dir"
-  tmux_command new-window -t "$session_name:3" -n backend-wt -c "$backend_wt_dir"
-  tmux_command new-window -t "$session_name:4" -n investigate -c "$backend_dir"
-  tmux_command select-window -t "$session_name:0"
-  tmux_command select-pane -t "$session_name:0.1"
+if ! tmux_command has-session -t '=backend' 2>/dev/null; then
+  tmux_command new-session -d -s backend -n backend -c "$backend_dir"
+fi
+
+if ! tmux_command has-session -t '=backend-wt' 2>/dev/null; then
+  tmux_command new-session -d -s backend-wt -n backend-wt -c "$backend_wt_dir"
+fi
+
+if ! tmux_command has-session -t '=investigate' 2>/dev/null; then
+  tmux_command new-session -d -s investigate -n investigate -c "$backend_dir"
 fi
 
 if [ "${TMUX_WORKSPACE_NO_ATTACH:-0}" = 1 ]; then
   exit 0
 elif [ -n "${TMUX:-}" ]; then
-  tmux_command switch-client -t "=$session_name"
+  tmux_command switch-client -t '=dotfiles'
 else
-  tmux_command attach-session -t "=$session_name"
+  tmux_command attach-session -t '=dotfiles'
 fi
