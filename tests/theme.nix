@@ -96,8 +96,10 @@ in
   (lib.hasInfix "palette = ${toString flexoki.extendedAnsiRoles.diffAdded}=${flexoki.variants.light.semantic.diff.addedBackground}" (builtins.readFile lightTheme)
     && lib.hasInfix "palette = ${toString flexoki.extendedAnsiRoles.diffAddedEmphasis}=${flexoki.variants.dark.semantic.diff.addedEmphasisBackground}" (builtins.readFile darkTheme)
     && lib.hasInfix "palette = ${toString flexoki.extendedAnsiRoles.diffRemoved}=${flexoki.variants.light.semantic.diff.removedBackground}" (builtins.readFile lightTheme)
-    && lib.hasInfix "palette = ${toString flexoki.extendedAnsiRoles.diffRemovedEmphasis}=${flexoki.variants.dark.semantic.diff.removedEmphasisBackground}" (builtins.readFile darkTheme))
-  "theme check: Ghostty themes do not populate the reserved Flexoki diff palette slots";
+    && lib.hasInfix "palette = ${toString flexoki.extendedAnsiRoles.diffRemovedEmphasis}=${flexoki.variants.dark.semantic.diff.removedEmphasisBackground}" (builtins.readFile darkTheme)
+    && lib.hasInfix "palette = ${toString flexoki.extendedAnsiRoles.selectionBackground}=${flexoki.variants.light.semantic.selection.background}" (builtins.readFile lightTheme)
+    && lib.hasInfix "palette = ${toString flexoki.extendedAnsiRoles.selectionBackground}=${flexoki.variants.dark.semantic.selection.background}" (builtins.readFile darkTheme))
+  "theme check: Ghostty themes do not populate the reserved Flexoki palette slots";
   assert lib.assertMsg
   (tmuxTheme dark == tmuxTheme light && tmuxTheme light == tmuxTheme system)
   "theme check: tmux adapter unexpectedly depends on a fixed appearance";
@@ -107,6 +109,9 @@ in
   assert lib.assertMsg
   (lib.hasInfix ''set -g status-style "bg=colour8,fg=default"'' (tmuxTheme system))
   "theme check: tmux status surface is not distinct from the terminal background";
+  assert lib.assertMsg
+  (lib.hasInfix ''setw -g mode-style "bg=colour${toString flexoki.extendedAnsiRoles.selectionBackground},fg=default"'' (tmuxTheme system))
+  "theme check: tmux copy-mode does not use the appearance-aware selection background";
   assert lib.assertMsg
   (lib.hasInfix ''set -g default-terminal "tmux-256color"'' tmuxBaseConfig)
   "theme check: tmux does not advertise its native italic-capable terminfo";
@@ -192,7 +197,7 @@ in
 
       for path in sys.argv[1:]:
           theme = parse(path)
-          assert set(theme["palette"]) == set(range(22)), f"{path}: incomplete base or extended ANSI palette"
+          assert set(theme["palette"]) == set(range(23)), f"{path}: incomplete base or extended ANSI palette"
           assert all(re.fullmatch(r"#[0-9A-F]{6}", color) for color in theme["palette"].values())
           for index in range(1, 8):
               ratio = contrast(theme["palette"][index], theme["background"])

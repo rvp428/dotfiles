@@ -235,6 +235,7 @@
       diffRemovedEmphasis = variant.semantic.diff.removedEmphasisBackground;
       inverseForeground = variant.cursor.foreground;
       subtleSurface = variant.semantic.surface;
+      selectionBackground = variant.semantic.selection.background;
     };
   themeSelection =
     if cfg.appearance == "system"
@@ -299,7 +300,7 @@ in {
       set -g message-command-style "bg=${tmuxAnsi.background},fg=${tmuxAnsi.info}"
       setw -g pane-border-style "fg=${tmuxAnsi.muted}"
       setw -g pane-active-border-style "fg=${tmuxAnsi.accent}"
-      setw -g mode-style "reverse"
+      setw -g mode-style "bg=colour${toString flexoki.extendedAnsiRoles.selectionBackground},fg=default"
     '';
 
     programs.fzf.colors = {

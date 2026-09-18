@@ -106,6 +106,7 @@ let
     diffRemovedEmphasis = 19;
     inverseForeground = 20;
     subtleSurface = 21;
+    selectionBackground = 22;
   };
 
   light = {
