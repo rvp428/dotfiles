@@ -109,6 +109,37 @@ let
     selectionBackground = 22;
   };
 
+  # Editor-facing semantic roles resolve to terminal palette indexes. Most
+  # syntax categories can reuse the standard ANSI hues; editor surfaces,
+  # selections, and diff fills use the reserved extended slots above. Keeping
+  # this map here prevents the Neovim adapter from assigning palette indexes
+  # directly while preserving Ghostty-owned light/dark switching.
+  editorAnsiRoles = {
+    surface = extendedAnsiRoles.subtleSurface;
+    selection = extendedAnsiRoles.selectionBackground;
+    inverseForeground = extendedAnsiRoles.inverseForeground;
+    muted = ansiIndices.white;
+    accent = ansiIndices.blue;
+    secondary = ansiIndices.magenta;
+    info = ansiIndices.cyan;
+    error = ansiIndices.red;
+    success = ansiIndices.green;
+    warning = ansiIndices.yellow;
+    keyword = ansiIndices.blue;
+    type = ansiIndices.magenta;
+    functionName = ansiIndices.green;
+    string = ansiIndices.yellow;
+    number = ansiIndices.cyan;
+    operator = ansiIndices.red;
+    punctuation = ansiIndices.white;
+    searchBackground = ansiIndices.yellow;
+    incrementalSearchBackground = ansiIndices.blue;
+    diffAdded = extendedAnsiRoles.diffAdded;
+    diffAddedEmphasis = extendedAnsiRoles.diffAddedEmphasis;
+    diffRemoved = extendedAnsiRoles.diffRemoved;
+    diffRemovedEmphasis = extendedAnsiRoles.diffRemovedEmphasis;
+  };
+
   light = {
     semantic = {
       background = base.paper;
@@ -210,6 +241,6 @@ let
     ];
   };
 in {
-  inherit base accents ansiRoles ansiIndices extendedAnsiRoles;
+  inherit base accents ansiRoles ansiIndices extendedAnsiRoles editorAnsiRoles;
   variants = {inherit light dark;};
 }

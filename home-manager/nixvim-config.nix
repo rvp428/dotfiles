@@ -2,13 +2,21 @@
   pkgs,
   statixNoCheck,
   ...
-}: {
+}: let
+  flexoki = import ../themes/flexoki.nix;
+  editorRoleEntries = builtins.concatStringsSep "\n" (
+    pkgs.lib.mapAttrsToList (role: index: ''["${role}"] = ${toString index},'') flexoki.editorAnsiRoles
+  );
+in {
   extraFiles."lua".source = ../nvim/lua;
 
   opts = {
     # Allow loading local .nvimrc files (secure=true prevents dangerous commands)
     exrc = true;
     secure = true;
+    # Flexoki is intentionally palette-indexed. Ghostty can therefore switch
+    # the colors behind these indexes while Neovim remains open.
+    termguicolors = false;
   };
 
   plugins = {
@@ -73,6 +81,12 @@
       };
     };
   };
+
+  extraConfigLuaPre = ''
+    vim.g.dotfiles_flexoki_roles = {
+      ${editorRoleEntries}
+    }
+  '';
 
   extraConfigLua = ''
     require("init")

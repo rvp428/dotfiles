@@ -78,6 +78,9 @@ in
   assert lib.assertMsg
   (builtins.all (color: color == "default" || builtins.hasAttr color flexoki.ansiIndices) (builtins.attrValues flexoki.ansiRoles))
   "theme check: a semantic ANSI role does not resolve to a standard color";
+  assert lib.assertMsg
+  (builtins.all (index: index >= 0 && index <= 255) (builtins.attrValues flexoki.editorAnsiRoles))
+  "theme check: an editor ANSI role does not resolve to a terminal palette index";
   assert lib.assertMsg (validVariant flexoki.variants.light) "theme check: light semantic roles or ANSI colors are invalid";
   assert lib.assertMsg (validVariant flexoki.variants.dark) "theme check: dark semantic roles or ANSI colors are invalid";
   assert lib.assertMsg

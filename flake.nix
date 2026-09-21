@@ -494,6 +494,9 @@
           inherit home-manager;
           pkgs = nixpkgs.legacyPackages.${system};
         };
+        nvim-theme = import ./tests/nvim-theme.nix {
+          inherit nixvim system;
+        };
         pre-commit = import ./tests/pre-commit.nix {
           inherit home-manager;
           baseModule = homeModuleBase;
