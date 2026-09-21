@@ -230,6 +230,27 @@ add-zsh-hook precmd _dotfiles_prompt_precmd
 PROMPT='${DOTFILES_PROMPT_LEFT} %# '
 RPROMPT='${DOTFILES_PROMPT_RIGHT}'
 
+_dotfiles_git_diff_fzf() {
+  local mode="$1" selection
+  local -a diff_args files
+  shift
+
+  [[ "$mode" == "staged" ]] && diff_args=(--staged)
+  selection="$(command git diff "${diff_args[@]}" --name-only | fzf --multi --query "$*")" || return 0
+  [[ -n "$selection" ]] || return 0
+  files=("${(@f)selection}")
+
+  command git diff "${diff_args[@]}" -- "${files[@]}"
+}
+
+gdf() {
+  _dotfiles_git_diff_fzf unstaged "$@"
+}
+
+gdsf() {
+  _dotfiles_git_diff_fzf staged "$@"
+}
+
 decode-jwt() {
   local token
   if [[ $# -eq 0 ]]; then
