@@ -21,7 +21,7 @@ This log separates automated configuration checks from manual visual acceptance.
 
 - **Accepted**: general terminal use was reported as usable on the glare-heavy monitor.
 - **Accepted**: Flexoki paper background and strengthened normal ANSI colors were usable during normal work.
-- **Accepted in a live preview, pending activation**: Zsh history autosuggestions were indistinguishable from typed input with the plugin's default ANSI color 8. ANSI cyan plus italics (`fg=cyan,italic`) was reported clearer and is now configured through Home Manager's native autosuggestion highlight option.
+- **Observed in a live preview, pending activation**: Zsh history autosuggestions remained hard to distinguish with ANSI cyan plus italics. ANSI blue plus underline (`fg=blue,underline`) visibly separates the suggested suffix from accepted command text in light mode and is now configured through Home Manager's native autosuggestion highlight option. Dark mode remains pending.
 - **Pending**: explicitly recheck muted text, cursor visibility, terminal selection, long command output, and error/success/warning prompt states.
 
 ### tmux
