@@ -47,6 +47,8 @@
       ];
     };
   in {
+    lib.mkNpmCli = import ./lib/mk-npm-cli.nix;
+
     formatter = forAllSystems (system: let
       pkgs = nixpkgs.legacyPackages.${system};
     in
@@ -486,6 +488,9 @@
 
     checks = nixpkgs.lib.recursiveUpdate devshells.checks (
       forAllSystems (system: {
+        npm-cli = import ./tests/npm-cli.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+        };
         agent-allowlist = import ./tests/agent-allowlist.nix {
           inherit home-manager;
           pkgs = nixpkgs.legacyPackages.${system};
