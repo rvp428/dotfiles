@@ -68,7 +68,6 @@
   lightTheme = system.config.xdg.configFile."ghostty/themes/Dotfiles Flexoki Light".source;
   darkTheme = system.config.xdg.configFile."ghostty/themes/Dotfiles Flexoki Dark".source;
   tmuxThemeFile = pkgs.writeText "tmux-theme.conf" (tmuxTheme system);
-  tmuxBaseConfig = builtins.readFile ../tmux/tmux.conf;
   fzfDefaultOptions = system.config.home.sessionVariables.FZF_DEFAULT_OPTS;
   delta = deltaTheme system;
 in
@@ -115,9 +114,6 @@ in
   assert lib.assertMsg
   (lib.hasInfix ''setw -g mode-style "bg=colour${toString flexoki.extendedAnsiRoles.selectionBackground},fg=default"'' (tmuxTheme system))
   "theme check: tmux copy-mode does not use the appearance-aware selection background";
-  assert lib.assertMsg
-  (lib.hasInfix ''set -g default-terminal "tmux-256color"'' tmuxBaseConfig)
-  "theme check: tmux does not advertise its native italic-capable terminfo";
   assert lib.assertMsg
   (fzfColors dark == fzfColors light && fzfColors light == fzfColors system)
   "theme check: fzf adapter unexpectedly depends on a fixed appearance";

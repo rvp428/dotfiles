@@ -197,6 +197,13 @@ in {
 
       tmux = {
         enable = true;
+        prefix = "C-a";
+        # Remote hosts need the tmux-256color terminfo entry too.
+        terminal = "tmux-256color";
+        baseIndex = 1;
+        keyMode = "vi";
+        focusEvents = true;
+        historyLimit = 200000;
         extraConfig = builtins.readFile ../tmux/tmux.conf;
       };
 
