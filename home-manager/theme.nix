@@ -146,7 +146,12 @@
           background.background_color = variant.semantic.surface;
         };
       };
-      table = {};
+      table = {
+        border_row = true;
+        row_separator = "─";
+        column_separator = "│";
+        center_separator = "┼";
+      };
       definition_list = {};
       definition_term = {};
       definition_description.block_prefix = "\n🠶 ";
@@ -167,6 +172,7 @@
       diffRemovedWord = "ansi256(${toString flexoki.extendedAnsiRoles.diffRemovedEmphasis})";
     };
   };
+  glowPackage = import ../packages/glow.nix {inherit pkgs;};
   glowWrapper = pkgs.writeShellApplication {
     name = "glow";
     text = ''
@@ -192,7 +198,7 @@
         style=${lib.escapeShellArg glowLightStyle}
       fi
 
-      exec ${lib.getExe pkgs.glow} --style "$style" "$@"
+      exec ${lib.getExe glowPackage} --style "$style" "$@"
     '';
   };
   deltaFeature = appearance: "flexoki-${appearance}";

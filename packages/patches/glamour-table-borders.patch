@@ -1,0 +1,71 @@
+--- a/ansi/style.go
++++ b/ansi/style.go
+@@ -91,6 +91,13 @@
+ 	CenterSeparator *string `json:"center_separator,omitempty"`
+ 	ColumnSeparator *string `json:"column_separator,omitempty"`
+ 	RowSeparator    *string `json:"row_separator,omitempty"`
++	BorderTop       *bool `json:"border_top,omitempty"`
++	BorderBottom    *bool `json:"border_bottom,omitempty"`
++	BorderLeft      *bool `json:"border_left,omitempty"`
++	BorderRight     *bool `json:"border_right,omitempty"`
++	BorderHeader    *bool `json:"border_header,omitempty"`
++	BorderColumn    *bool `json:"border_column,omitempty"`
++	BorderRow       *bool `json:"border_row,omitempty"`
+ }
+ 
+ // StyleConfig is used to configure the styling behavior of an ANSIRenderer.
+--- a/ansi/table.go
++++ b/ansi/table.go
+@@ -107,20 +107,44 @@
+ 	rules := ctx.options.Styles.Table
+ 	border := lipgloss.NormalBorder()
+ 
+-	if rules.RowSeparator != nil && rules.ColumnSeparator != nil {
+-		border = lipgloss.Border{
+-			Top:    *rules.RowSeparator,
+-			Bottom: *rules.RowSeparator,
+-			Left:   *rules.ColumnSeparator,
+-			Right:  *rules.ColumnSeparator,
+-			Middle: *rules.CenterSeparator,
+-		}
++	if rules.RowSeparator != nil {
++		border.Top = *rules.RowSeparator
++		border.Bottom = *rules.RowSeparator
++	}
++	if rules.ColumnSeparator != nil {
++		border.Left = *rules.ColumnSeparator
++		border.Right = *rules.ColumnSeparator
++	}
++	if rules.CenterSeparator != nil {
++		border.Middle = *rules.CenterSeparator
+ 	}
+ 	ctx.table.lipgloss.Border(border)
+ 	ctx.table.lipgloss.BorderTop(false)
+ 	ctx.table.lipgloss.BorderLeft(false)
+ 	ctx.table.lipgloss.BorderRight(false)
+ 	ctx.table.lipgloss.BorderBottom(false)
++
++	if rules.BorderTop != nil {
++		ctx.table.lipgloss.BorderTop(*rules.BorderTop)
++	}
++	if rules.BorderBottom != nil {
++		ctx.table.lipgloss.BorderBottom(*rules.BorderBottom)
++	}
++	if rules.BorderLeft != nil {
++		ctx.table.lipgloss.BorderLeft(*rules.BorderLeft)
++	}
++	if rules.BorderRight != nil {
++		ctx.table.lipgloss.BorderRight(*rules.BorderRight)
++	}
++	if rules.BorderHeader != nil {
++		ctx.table.lipgloss.BorderHeader(*rules.BorderHeader)
++	}
++	if rules.BorderColumn != nil {
++		ctx.table.lipgloss.BorderColumn(*rules.BorderColumn)
++	}
++	if rules.BorderRow != nil {
++		ctx.table.lipgloss.BorderRow(*rules.BorderRow)
++	}
+ }
+ 
+ // Finish finishes rendering a TableElement.

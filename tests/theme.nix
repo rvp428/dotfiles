@@ -246,6 +246,11 @@ in
       HOME="$TMPDIR" XDG_CONFIG_HOME="$TMPDIR" TERM=tmux-256color COLORTERM=truecolor DOTFILES_GLOW_APPEARANCE=light ${glowExe system} --config /dev/null --pager=false < sample.md > glow-light.out
       HOME="$TMPDIR" XDG_CONFIG_HOME="$TMPDIR" TERM=tmux-256color COLORTERM=truecolor DOTFILES_GLOW_APPEARANCE=dark ${glowExe system} --config /dev/null --pager=false < sample.md > glow-dark.out
 
+      python3 ${./glow-table-borders.py} \
+        ${lib.getExe (import ../packages/glow.nix {inherit pkgs;})} \
+        ${lib.getExe pkgs.glow} \
+        ${glowLightStyle system} ${glowDarkStyle system}
+
       cat > sample.diff <<'DIFF'
       diff --git a/sample.py b/sample.py
       --- a/sample.py
