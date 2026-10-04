@@ -257,8 +257,8 @@
       ++ [
         "background = ${variant.semantic.background}"
         "foreground = ${variant.semantic.foreground}"
-        "cursor-color = ${variant.cursor.background}"
-        "cursor-text = ${variant.cursor.foreground}"
+        "cursor-color = cell-foreground"
+        "cursor-text = cell-background"
         "selection-background = ${variant.semantic.selection.background}"
         "selection-foreground = ${variant.semantic.selection.foreground}"
         ""

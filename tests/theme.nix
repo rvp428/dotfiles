@@ -201,7 +201,12 @@ in
           for index in range(1, 8):
               ratio = contrast(theme["palette"][index], theme["background"])
               assert ratio >= 4.5, f"{path}: ANSI {index} contrast is {ratio:.2f}:1"
-          assert contrast(theme["cursor-color"], theme["background"]) >= 4.5
+          assert theme["cursor-color"] == "cell-foreground"
+          assert theme["cursor-text"] == "cell-background"
+          # Inverting a cell preserves its text/background contrast.
+          assert contrast(theme["foreground"], theme["background"]) >= 4.5
+          for index in (${toString flexoki.editorAnsiRoles.searchBackground}, ${toString flexoki.editorAnsiRoles.incrementalSearchBackground}):
+              assert contrast(theme["palette"][${toString flexoki.editorAnsiRoles.inverseForeground}], theme["palette"][index]) >= 4.5
           assert contrast(theme["selection-foreground"], theme["selection-background"]) >= 4.5
       PY
 
