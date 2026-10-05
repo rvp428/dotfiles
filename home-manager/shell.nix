@@ -20,11 +20,6 @@ in {
       recursive = true;
     };
 
-    ".local/bin/tmux-workspace" = {
-      source = ../scripts/tmux-workspace;
-      executable = true;
-    };
-
     ".local/bin/theme-reload" = {
       source = ../scripts/theme-reload;
       executable = true;
@@ -58,7 +53,6 @@ in {
         la = "eza -la";
         lt = "eza --tree --level=2";
         k = "kubectl";
-        tw = "tmux-workspace";
 
         ga = "git add";
         gaa = "git add --all";

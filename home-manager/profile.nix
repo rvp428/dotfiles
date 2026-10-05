@@ -40,6 +40,12 @@ in {
       example = "/home/raoul/dotfiles";
     };
 
+    wrapperDir = lib.mkOption {
+      type = lib.types.str;
+      description = "Absolute path to the consuming wrapper checkout on the target machine. The directory need not exist during evaluation.";
+      example = "/home/raoul/dotfiles-personal";
+    };
+
     extraPackages = lib.mkOption {
       type = lib.types.listOf lib.types.package;
       default = [];
@@ -54,6 +60,13 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = lib.hasPrefix "/" cfg.wrapperDir;
+        message = "dotfiles.profile.wrapperDir must be an absolute checkout path.";
+      }
+    ];
+
     home.packages = [pkgs.codex] ++ cfg.extraPackages;
 
     dotfiles.identity = cfg.identity;

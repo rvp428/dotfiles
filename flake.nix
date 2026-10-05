@@ -41,6 +41,7 @@
         (import ./home-manager/common.nix)
         (import ./home-manager/git.nix)
         (import ./home-manager/nvim.nix {inherit nixvim;})
+        (import ./home-manager/tmux-workspace.nix)
         (import ./home-manager/shell.nix)
         (import ./home-manager/poetry.nix)
         (import ./home-manager/pytools.nix)
@@ -102,6 +103,12 @@
           default = null;
           description = "Absolute path to the dotfiles checkout on the target machine.";
           example = "/Users/raoul/dotfiles";
+        };
+
+        wrapperDir = lib.mkOption {
+          type = lib.types.str;
+          description = "Absolute path to the consuming wrapper checkout on the target machine. Forwarded to Home Manager; the directory need not exist during evaluation.";
+          example = "/Users/raoul/dotfiles-personal";
         };
 
         identity = lib.mkOption {
@@ -362,6 +369,7 @@
           dotfiles.profile = {
             enable = true;
             identity = cfg.identity;
+            wrapperDir = cfg.wrapperDir;
             dotfilesDir =
               if cfg.dotfilesDir != null
               then cfg.dotfilesDir
@@ -488,6 +496,10 @@
 
     checks = nixpkgs.lib.recursiveUpdate devshells.checks (
       forAllSystems (system: {
+        tmux-workspace = import ./tests/tmux-workspace.nix {
+          inherit home-manager;
+          pkgs = nixpkgs.legacyPackages.${system};
+        };
         npm-cli = import ./tests/npm-cli.nix {
           pkgs = nixpkgs.legacyPackages.${system};
         };

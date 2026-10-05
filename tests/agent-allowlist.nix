@@ -152,6 +152,7 @@
             email = "agent-allowlist@example.invalid";
           };
           dotfilesDir = "/tmp/dotfiles";
+          wrapperDir = "/tmp/dotfiles-wrapper";
         };
       }
     ];

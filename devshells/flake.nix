@@ -22,6 +22,11 @@
     ] (system: let
       overlays = [devshell.overlays.default];
       pkgs = import nixpkgs {inherit system overlays;};
+      # Temporary workaround: Semgrep 1.172.0 pins PyJWT to 2.13.x,
+      # but nixpkgs supplies 2.14.0. Keep runtime dependency checks enabled.
+      semgrep = pkgs.semgrep.overridePythonAttrs (old: {
+        pythonRelaxDeps = (old.pythonRelaxDeps or []) ++ ["pyjwt"];
+      });
       pipxNoCheck = pythonPackages:
         pythonPackages.pipx.overridePythonAttrs (_: {
           doCheck = false;

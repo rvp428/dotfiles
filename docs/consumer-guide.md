@@ -50,6 +50,7 @@ modules = [
         email = "user@example.test";
       };
       dotfilesDir = "/home/USER/dotfiles";
+      wrapperDir = "/home/USER/dotfiles-personal";
     };
   }
 ];
@@ -57,7 +58,7 @@ modules = [
 
 For macOS, use `dotfiles.darwinModules.base` with
 `home-manager.darwinModules.home-manager`, enable `dotfiles`, and provide its
-`user`, `identity`, and optional `dotfilesDir` settings. Export the resulting
+`user`, `identity`, `wrapperDir`, and optional `dotfilesDir` settings. Export the resulting
 configurations under `darwinConfigurations`; export Linux profiles under
 `homeConfigurations`. See the [reference](reference.md) for all supported
 settings.
