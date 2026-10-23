@@ -11,6 +11,8 @@ behavior.
   shared Home Manager profile and feature modules.
 - `darwinModules.base` provides macOS defaults plus its Home Manager wiring.
 - `formatter` formats this repository and consumer wrappers with Alejandra.
+- `checks.aarch64-darwin.profile-build` builds a representative complete macOS
+  profile without activating it or requiring a private wrapper.
 - `just/wrapper.just` provides wrapper-facing `build`, `switch`,
   `bootstrap-check`, `check`, and `doctor` recipes.
 
@@ -29,3 +31,27 @@ They should link to these guides rather than copying their generic procedures.
 
 Historical implementation notes live in
 [planning-docs](planning-docs/maintainability-plan.md).
+
+## Validation
+
+From this checkout on an Apple Silicon Mac:
+
+```sh
+nix flake check path:. --no-write-lock-file -L
+nix build path:.#checks.aarch64-darwin.profile-build --no-link --no-write-lock-file -L
+```
+
+The first command builds all native checks, including the profile build. The
+second builds only the profile. `path:.` includes new, untracked fixture files;
+plain `nix flake check` also works once those files are tracked in Git.
+
+The profile fixture imports the real shared nix-darwin and Home Manager modules
+with a dummy identity, desktop packages enabled, and Homebrew disabled. It
+builds the shared package closure and configuration, including package tests
+when packages are built from source. Cached packages are reused; their tests
+are not rerun. Host-dependent failures require a matching native build
+environment, so a Linux check does not replace this Darwin check.
+
+Continue building the real wrapper to cover private packages and machine
+settings. Neither the fixture build nor the wrapper build validates activation
+or live application behavior.

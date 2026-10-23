@@ -19,7 +19,9 @@
   };
 
   outputs = {
+    self,
     nixpkgs,
+    nix-darwin,
     home-manager,
     devshells,
     nix-index-database,
@@ -32,6 +34,21 @@
       "aarch64-darwin"
     ];
     forAllSystems = nixpkgs.lib.genAttrs systems;
+    darwinPackageOverlay = _final: prev: {
+      atuin = prev.atuin.overrideAttrs (old: {
+        # Keep /etc/bashrc from replacing the e2e tests' isolated PATH.
+        # https://github.com/NixOS/nixpkgs/issues/573527
+        postPatch =
+          (old.postPatch or "")
+          + ''
+            substituteInPlace crates/atuin/tests/common/mod.rs \
+              --replace-fail \
+                '("HOME".into(), home.display().to_string()),' \
+                '("HOME".into(), home.display().to_string()),
+                        ("NOSYSBASHRC".into(), "1".into()),'
+          '';
+      });
+    };
     homeModuleBase = {
       imports = [
         nix-index-database.homeModules.nix-index
@@ -287,6 +304,8 @@
             homebrewExposedCommands}
         '';
       in {
+        nixpkgs.overlays = [darwinPackageOverlay];
+
         nix = {
           enable = true;
           settings.experimental-features = ["nix-command" "flakes"];
@@ -487,6 +506,7 @@
         home-manager.sharedModules =
           lib.optionals (!config.home-manager.useGlobalPkgs) [
             (import ./home-manager/unfree.nix)
+            {nixpkgs.overlays = [darwinPackageOverlay];}
           ]
           ++ [
             homeModuleBase
@@ -495,35 +515,42 @@
     };
 
     checks = nixpkgs.lib.recursiveUpdate devshells.checks (
-      forAllSystems (system: {
-        tmux-workspace = import ./tests/tmux-workspace.nix {
-          inherit home-manager;
-          pkgs = nixpkgs.legacyPackages.${system};
-        };
-        npm-cli = import ./tests/npm-cli.nix {
-          pkgs = nixpkgs.legacyPackages.${system};
-        };
-        agent-allowlist = import ./tests/agent-allowlist.nix {
-          inherit home-manager;
-          pkgs = nixpkgs.legacyPackages.${system};
-        };
-        git-signing = import ./tests/git-signing.nix {
-          inherit home-manager;
-          pkgs = nixpkgs.legacyPackages.${system};
-        };
-        nvim-theme = import ./tests/nvim-theme.nix {
-          inherit nixvim system;
-        };
-        pre-commit = import ./tests/pre-commit.nix {
-          inherit home-manager;
-          baseModule = homeModuleBase;
-          pkgs = nixpkgs.legacyPackages.${system};
-        };
-        theme = import ./tests/theme.nix {
-          inherit home-manager;
-          pkgs = nixpkgs.legacyPackages.${system};
-        };
-      })
+      forAllSystems (system:
+        {
+          tmux-workspace = import ./tests/tmux-workspace.nix {
+            inherit home-manager;
+            pkgs = nixpkgs.legacyPackages.${system};
+          };
+          npm-cli = import ./tests/npm-cli.nix {
+            pkgs = nixpkgs.legacyPackages.${system};
+          };
+          agent-allowlist = import ./tests/agent-allowlist.nix {
+            inherit home-manager;
+            pkgs = nixpkgs.legacyPackages.${system};
+          };
+          git-signing = import ./tests/git-signing.nix {
+            inherit home-manager;
+            pkgs = nixpkgs.legacyPackages.${system};
+          };
+          nvim-theme = import ./tests/nvim-theme.nix {
+            inherit nixvim system;
+          };
+          pre-commit = import ./tests/pre-commit.nix {
+            inherit home-manager;
+            baseModule = homeModuleBase;
+            pkgs = nixpkgs.legacyPackages.${system};
+          };
+          theme = import ./tests/theme.nix {
+            inherit home-manager;
+            pkgs = nixpkgs.legacyPackages.${system};
+          };
+        }
+        // nixpkgs.lib.optionalAttrs (system == "aarch64-darwin") {
+          profile-build = import ./tests/darwin-profile.nix {
+            inherit nix-darwin home-manager;
+            baseModule = self.darwinModules.base;
+          };
+        })
     );
 
     inherit (devshells) devShells;
