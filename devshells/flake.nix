@@ -375,6 +375,12 @@
           name = "py314-poetry";
         });
 
+      devShells.py314-poetry-node = mkPoetryShell (py314PoetryArgs
+        // {
+          name = "py314-poetry-node";
+          extraPackages = [pkgs.nodejs];
+        });
+
       devShells.py314-poetry-openmp = mkPoetryShell (py314PoetryArgs
         // {
           name = "py314-poetry-openmp";
@@ -653,6 +659,7 @@
             py313-poetry
             py313-poetry-node
             py314-poetry
+            py314-poetry-node
             py314-poetry-openmp
             py311-pipx
             ;
