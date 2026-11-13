@@ -29,13 +29,17 @@ in {
   programs = {
     fish = {
       enable = true;
+      shellAliases.tw = "tmux-workspace";
 
       plugins = [
         nixFishPlugin
       ];
     };
 
-    bash.enable = true;
+    bash = {
+      enable = true;
+      shellAliases.tw = "tmux-workspace";
+    };
 
     zsh = {
       enable = true;

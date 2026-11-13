@@ -1,0 +1,88 @@
+#!/bin/sh
+
+set -eu
+
+case "${REX_SERVER:-}" in
+  unix://*) [ -n "${REX_SESSION:-}" ] || {
+    printf 'rex-workspace: run this from a local Rex terminal.\n' >&2
+    exit 1
+  } ;;
+  *) printf 'rex-workspace: run this from a local Rex terminal.\n' >&2; exit 1 ;;
+esac
+
+rex_command() {
+  command rex --autostart=false --server "$REX_SERVER" "$@"
+}
+
+manifest="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/workspaces.json"
+workspaces=$(jq -er '
+  if type == "array" and length > 0
+    and all(.[]; (.name | type == "string" and test("^[A-Za-z0-9_-]+$"))
+      and (.cwd | type == "string" and startswith("/") and (test("[[:cntrl:]]") | not))
+      and ((has("rightCwd") | not) or (.rightCwd | type == "string" and startswith("/") and (test("[[:cntrl:]]") | not))))
+    and ([.[].name] | length == (unique | length))
+    and ([.[] | select(.name == "dotfiles")] | length == 1)
+  then .[] | [.name, .cwd, (.rightCwd // "")] | join("\t")
+  else error("invalid or duplicate workspace entries") end
+' "$manifest") || exit 1
+
+tab=$(printf '\t')
+while IFS="$tab" read -r name cwd right_cwd; do
+  for directory in "$cwd" ${right_cwd:+"$right_cwd"}; do
+    if [ ! -d "$directory" ]; then
+      printf 'rex-workspace: directory does not exist: %s\n' "$directory" >&2
+      exit 1
+    fi
+  done
+done <<EOF
+$workspaces
+EOF
+
+sessions=$(rex_command session ls --json)
+printf '%s\n' "$sessions" | jq -e --slurpfile plan "$manifest" '
+  .sessions | type == "array" and all(.[]; (.session_id | type == "string" and length > 0))
+    and ([.[] | .label as $label | select(any($plan[0][]; .name == $label)) | .label]
+      | length == (unique | length))
+' >/dev/null || {
+  printf 'rex-workspace: invalid session listing or duplicate session labels; nothing created.\n' >&2
+  exit 1
+}
+
+# Only an explicit target or one connected local app may receive selection.
+# A session attachment cannot identify which app the person is using.
+clients=$(rex_command client ls --json)
+client=$(printf '%s\n' "$clients" | jq -er --arg requested "${REX_CLIENT:-}" '
+  [.clients[] | select(.info.kind == "app" and .connection_state != "lost"
+    and .principal.transport == "unix")
+    | select($requested == "" or .client_id == $requested)]
+  | if length == 1 then .[0].client_id else "" end
+') || exit 1
+
+mutation_started=0
+trap 'status=$?; if [ "$status" -ne 0 ] && [ "$mutation_started" = 1 ]; then
+  printf "rex-workspace: partial setup; created sessions were preserved. Inspect them before retrying; existing layouts are never repaired automatically.\n" >&2
+fi' 0
+
+dotfiles_session=''
+while IFS="$tab" read -r name cwd right_cwd; do
+  session=$(printf '%s\n' "$sessions" | jq -r --arg name "$name" '.sessions[] | select(.label == $name) | .session_id')
+  if [ -z "$session" ]; then
+    mutation_started=1
+    created=$(rex_command session new "$name" --cwd "$cwd" --window "$name" --json)
+    session=$(printf '%s\n' "$created" | jq -er '.session_id | select(type == "string" and length > 0)')
+    if [ -n "$right_cwd" ]; then
+      first_block=$(printf '%s\n' "$created" | jq -er '.initial_windows[0].block_ids[0] | select(type == "string" and length > 0)')
+      rex_command split --session "$session" --block "$first_block" --split right \
+        --cwd "$right_cwd" --focus=false --json >/dev/null
+    fi
+  fi
+  [ "$name" != dotfiles ] || dotfiles_session=$session
+done <<EOF
+$workspaces
+EOF
+
+trap - 0
+if [ -n "$client" ] && rex_command --client "$client" do session.select "session_id=$dotfiles_session"; then
+  exit 0
+fi
+printf 'Workspaces ready. Use Cmd-K in Rex and select dotfiles.\n'

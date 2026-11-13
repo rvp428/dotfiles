@@ -24,6 +24,8 @@ behavior.
   options and the shared Just-recipe contract.
 - [SSH commit signing](docs/ssh-commit-signing.md): optional per-host signing
   setup.
+- [Rex and tmux workspaces](docs/rex.md): shared session layout, optional native
+  Rex shortcuts, and manual appearance setup.
 
 Private wrappers retain identities, secrets, host names and addresses, private
 network mappings, organization-specific services, and machine-specific policy.

@@ -45,6 +45,8 @@
         (import ./home-manager/nvim.nix {inherit nixvim;})
         (import ./home-manager/tmux-workspace.nix)
         (import ./home-manager/shell.nix)
+        (import ./home-manager/workspaces.nix)
+        (import ./home-manager/rex.nix)
         (import ./home-manager/poetry.nix)
         (import ./home-manager/pytools.nix)
       ];
@@ -523,6 +525,10 @@
             pkgs = nixpkgs.legacyPackages.${system};
           };
           theme = import ./tests/theme.nix {
+            inherit home-manager;
+            pkgs = nixpkgs.legacyPackages.${system};
+          };
+          workspaces = import ./tests/workspaces.nix {
             inherit home-manager;
             pkgs = nixpkgs.legacyPackages.${system};
           };

@@ -31,6 +31,11 @@ The shared module also exposes `dotfiles.ssh.github.identityFile` and
 `forwardAgent`, and `identityFiles`. These describe private infrastructure and
 belong in the wrapper; referenced keys must already exist on the host.
 
+`dotfiles.rex.enable` defaults to false and enables the native Rex shortcuts and
+`rw` workspace launcher on macOS. Rex remains manually installed. The shared
+`tw` tmux launcher and `rw` consume one generated workspace manifest. See
+[Rex and tmux workspaces](rex.md) for setup, keys, and manual appearance import.
+
 ## nix-darwin settings
 
 Enable `dotfiles` in a `darwinModules.base` consumer. Required wrapper inputs
