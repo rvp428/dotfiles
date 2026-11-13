@@ -34,18 +34,6 @@
       "aarch64-darwin"
     ];
     forAllSystems = nixpkgs.lib.genAttrs systems;
-    darwinPackageOverlay = _final: prev: {
-      atuin = prev.atuin.overrideAttrs (old: {
-        checkFlags = (old.checkFlags or []) ++ [
-          # Concurrent daemon tests can terminate their own test runner.
-          "--test-threads=1"
-          # Pi's liveness check consults host processes, so an unreadable Node
-          # process can block these tests' freshly written session fixtures.
-          "--skip=a_diverged_copy_resumes_only_as_chosen::agent_4_Agent__Pi"
-          "--skip=a_session_gone_on_with_elsewhere_catches_up_where_it_came_from::agent_3_Agent__Pi"
-        ];
-      });
-    };
     homeModuleBase = {
       imports = [
         nix-index-database.homeModules.nix-index
@@ -301,8 +289,6 @@
             homebrewExposedCommands}
         '';
       in {
-        nixpkgs.overlays = [darwinPackageOverlay];
-
         nix = {
           enable = true;
           settings.experimental-features = ["nix-command" "flakes"];
@@ -503,7 +489,6 @@
         home-manager.sharedModules =
           lib.optionals (!config.home-manager.useGlobalPkgs) [
             (import ./home-manager/unfree.nix)
-            {nixpkgs.overlays = [darwinPackageOverlay];}
           ]
           ++ [
             homeModuleBase
