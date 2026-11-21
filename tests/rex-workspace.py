@@ -21,8 +21,6 @@ state["calls"].append(args)
 result = None
 if args == ["session", "ls", "--json"]:
     result = {"sessions": state["sessions"]}
-elif args == ["client", "ls", "--json"]:
-    result = {"clients": state["clients"]}
 elif args[:2] == ["session", "new"]:
     label = args[2]
     session = {"session_id": "s-" + label, "label": label}
@@ -36,12 +34,6 @@ elif args[:1] == ["split"]:
         state_file.write_text(json.dumps(state))
         sys.exit(4)
     result = {"block_id": "b-right"}
-elif args[:1] == ["--client"]:
-    assert args[2:4] == ["do", "session.select"], args
-    assert args[4] == "session_id=s-dotfiles", args
-    if state.get("fail_select"):
-        state_file.write_text(json.dumps(state))
-        sys.exit(5)
 else:
     raise AssertionError(args)
 state_file.write_text(json.dumps(state))
@@ -74,10 +66,6 @@ class RexWorkspaces(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def app(self, identifier, transport="unix"):
-        return {"client_id": identifier, "info": {"kind": "app"},
-                "principal": {"transport": transport}, "connection_state": "connected"}
-
     def launch(self):
         self.state_file.write_text(json.dumps(self.state))
         result = subprocess.run(["sh", str(ROOT / "scripts/rex-workspace")], env=self.env,
@@ -85,29 +73,53 @@ class RexWorkspaces(unittest.TestCase):
         self.state = json.loads(self.state_file.read_text())
         return result
 
-    def test_bootstrap_and_idempotence_with_unambiguous_client(self):
-        self.state["clients"] = [self.app("mac"), self.app("remote", "tcp"),
-                                 {"client_id": "cli", "info": {"kind": "cli"}}]
-        result = self.launch()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(len(self.state["sessions"]), 2)
-        self.assertIn(["--client", "mac", "do", "session.select", "session_id=s-dotfiles"], self.state["calls"])
-        self.state["calls"] = []
-        self.assertEqual(self.launch().returncode, 0)
-        self.assertFalse(any(call[0] == "split" or call[:2] == ["session", "new"] for call in self.state["calls"]))
-
-    def test_multiple_clients_get_picker_instruction(self):
-        self.state["clients"] = [self.app("one"), self.app("two")]
-        result = self.launch()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Cmd-K", result.stdout)
-        self.assertFalse(any(call[0] == "--client" for call in self.state["calls"]))
-
-    def test_explicit_client_is_resolved_to_one_full_id(self):
+    def test_apps_and_explicit_client_never_trigger_gui_calls(self):
         self.env["REX_CLIENT"] = "two"
-        self.state["clients"] = [self.app("one"), self.app("two")]
-        self.assertEqual(self.launch().returncode, 0)
-        self.assertIn(["--client", "two", "do", "session.select", "session_id=s-dotfiles"], self.state["calls"])
+        self.state["clients"] = [
+            {"client_id": identifier, "info": {"kind": "app"},
+             "principal": {"transport": "unix"}, "connection_state": "connected"}
+            for identifier in ("one", "two")
+        ]
+        result = self.launch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "Workspaces ready. Use Cmd-K in Rex and select dotfiles.\n")
+        self.assertEqual(result.stderr, "")
+        self.assertFalse(any(call[:2] == ["client", "ls"] or call[0] in ("--client", "do")
+                             for call in self.state["calls"]))
+
+    def test_bootstrap_and_idempotence(self):
+        result = self.launch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.state["sessions"], [
+            {"session_id": "s-dotfiles", "label": "dotfiles"},
+            {"session_id": "s-notes", "label": "notes"},
+        ])
+        self.assertEqual(self.state["calls"], [
+            ["session", "ls", "--json"],
+            ["session", "new", "dotfiles", "--cwd", str(self.root), "--window", "dotfiles", "--json"],
+            ["split", "--session", "s-dotfiles", "--block", "b-dotfiles", "--split", "right",
+             "--cwd", str(self.config), "--focus=false", "--json"],
+            ["session", "new", "notes", "--cwd", str(self.root), "--window", "notes", "--json"],
+        ])
+        self.assertEqual(result.stdout, "Workspaces ready. Use Cmd-K in Rex and select dotfiles.\n")
+        self.assertEqual(result.stderr, "")
+        self.state["calls"] = []
+        result = self.launch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "Workspaces ready. Use Cmd-K in Rex and select dotfiles.\n")
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(self.state["calls"], [["session", "ls", "--json"]])
+
+    def test_existing_dotfiles_layout_is_preserved_while_creating_missing_session(self):
+        existing = {"session_id": "existing-dotfiles", "label": "dotfiles"}
+        self.state["sessions"] = [existing]
+        result = self.launch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.state["sessions"], [existing, {"session_id": "s-notes", "label": "notes"}])
+        self.assertEqual(self.state["calls"], [
+            ["session", "ls", "--json"],
+            ["session", "new", "notes", "--cwd", str(self.root), "--window", "notes", "--json"],
+        ])
 
     def test_duplicate_server_labels_prevent_mutation(self):
         self.state["sessions"] = [{"session_id": identifier, "label": "notes"} for identifier in ("one", "two")]
@@ -119,22 +131,6 @@ class RexWorkspaces(unittest.TestCase):
         result = self.launch()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(len(self.state["sessions"]), 4)
-
-    def test_selection_failure_falls_back_after_successful_creation(self):
-        self.state["clients"] = [self.app("mac")]
-        self.state["fail_select"] = True
-        result = self.launch()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Cmd-K", result.stdout)
-        self.assertNotIn("partial", result.stderr)
-
-    def test_explicit_unknown_client_does_not_select_a_suffix_match(self):
-        self.env["REX_CLIENT"] = "mac"
-        self.state["clients"] = [self.app("other-mac")]
-        result = self.launch()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Cmd-K", result.stdout)
-        self.assertFalse(any(call[0] == "--client" for call in self.state["calls"]))
 
     def test_directory_preflight_prevents_even_cli_calls(self):
         self.workspaces[-1]["cwd"] += "/missing"

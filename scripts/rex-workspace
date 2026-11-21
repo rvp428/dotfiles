@@ -48,22 +48,11 @@ printf '%s\n' "$sessions" | jq -e --slurpfile plan "$manifest" '
   exit 1
 }
 
-# Only an explicit target or one connected local app may receive selection.
-# A session attachment cannot identify which app the person is using.
-clients=$(rex_command client ls --json)
-client=$(printf '%s\n' "$clients" | jq -er --arg requested "${REX_CLIENT:-}" '
-  [.clients[] | select(.info.kind == "app" and .connection_state != "lost"
-    and .principal.transport == "unix")
-    | select($requested == "" or .client_id == $requested)]
-  | if length == 1 then .[0].client_id else "" end
-') || exit 1
-
 mutation_started=0
 trap 'status=$?; if [ "$status" -ne 0 ] && [ "$mutation_started" = 1 ]; then
   printf "rex-workspace: partial setup; created sessions were preserved. Inspect them before retrying; existing layouts are never repaired automatically.\n" >&2
 fi' 0
 
-dotfiles_session=''
 while IFS="$tab" read -r name cwd right_cwd; do
   session=$(printf '%s\n' "$sessions" | jq -r --arg name "$name" '.sessions[] | select(.label == $name) | .session_id')
   if [ -z "$session" ]; then
@@ -76,13 +65,9 @@ while IFS="$tab" read -r name cwd right_cwd; do
         --cwd "$right_cwd" --focus=false --json >/dev/null
     fi
   fi
-  [ "$name" != dotfiles ] || dotfiles_session=$session
 done <<EOF
 $workspaces
 EOF
 
 trap - 0
-if [ -n "$client" ] && rex_command --client "$client" do session.select "session_id=$dotfiles_session"; then
-  exit 0
-fi
 printf 'Workspaces ready. Use Cmd-K in Rex and select dotfiles.\n'

@@ -24,10 +24,9 @@ the left pane focused. They do not start automatically when a shell opens.
 
 `tw` attaches or switches to dotfiles. `TMUX_WORKSPACE_SOCKET` selects a private
 tmux socket name, and `TMUX_WORKSPACE_NO_ATTACH=1` prepares sessions without
-attaching. `rw` selects dotfiles in the explicit `REX_CLIENT` (full client ID),
-or the only connected local Rex app. With no unambiguous app, or if app control
-is unavailable, it prints a **Cmd-K → dotfiles** instruction. It never chooses
-an arbitrary app among several. Duplicate existing labels matching a workspace
+attaching. After setup, `rw` prints a **Cmd-K → dotfiles** instruction; select
+the session manually in Rex. It does not use app Remote Control, so Remote
+Control need not be enabled. Duplicate existing labels matching a workspace
 stop setup before creation. A creation failure returns an error and preserves
 any sessions already created; inspect partial setup manually before retrying.
 Existing layouts are not repaired automatically.
@@ -57,6 +56,10 @@ not activate it. Once the managed file is active, reload it manually from Rex's
 Reload Config action or with `rex --autostart=false config reload` inside Rex.
 There is no activation-time reload. Existing app shortcut overrides can take
 precedence over file bindings.
+
+If Ctrl-a does not act as the prefix after the first Nix activation, reload the
+configuration in Rex. The running server may still have the configuration it
+loaded before the managed file existed.
 
 ## Keys
 
@@ -97,8 +100,9 @@ this setup does not install terminfo or alter SSH configuration.
 
 `checks.<system>.workspaces` evaluates enabled/disabled configuration and runs
 isolated tmux, Rex CLI fixture, and shell PATH checks. The fixture covers Rex's
-documented JSON shapes, safe client targeting, idempotence, preflight rejection,
-and partial failure handling. It does not prove live macOS key dispatch.
+documented JSON shapes, session bootstrap without GUI calls, idempotence,
+preflight rejection, and partial failure handling. It does not prove live macOS
+key dispatch.
 
 With the manually installed Rex CLI available, validate the candidate file
 offline without changing the active configuration:
