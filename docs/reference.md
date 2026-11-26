@@ -32,8 +32,8 @@ The shared module also exposes `dotfiles.ssh.github.identityFile` and
 belong in the wrapper; referenced keys must already exist on the host.
 
 `dotfiles.rex.enable` defaults to false and enables the native Rex shortcuts and
-`rw` workspace launcher on macOS. Rex remains manually installed. The shared
-`tw` tmux launcher and `rw` consume one generated workspace manifest. See
+`rw` workspace launcher on macOS. Rex remains manually installed. `rw` uses the
+sessions configured in `dotfiles.tmuxWorkspace` (below), which must be enabled. See
 [Rex and tmux workspaces](rex.md) for setup, keys, and manual appearance import.
 
 ## nix-darwin settings
@@ -78,7 +78,7 @@ operations use `nix build` and do not require `home-manager`.
 
 `homeModules.base` includes `dotfiles.tmuxWorkspace`. Wrappers opt in with
 `enable = true`, declare `sessions`, and set `defaultSession` to a configured
-session name. This installs `tmux-workspace` and the Zsh alias `tw`.
+session name. This installs `tmux-workspace` and the `tw` alias for zsh, bash, and fish.
 
 Each session creates one window with the same name. `paneDirectories` is a
 nonempty ordered list of absolute path strings; the first pane is initially

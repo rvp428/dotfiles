@@ -5,26 +5,21 @@
 are available in zsh, bash, and fish. Run `rw` inside a **local Rex terminal**;
 it uses that terminal's existing Unix-socket server and never starts one.
 
-Both commands read `$XDG_CONFIG_HOME/dotfiles/workspaces.json` (defaulting to
-`~/.config/dotfiles/workspaces.json`). Home Manager renders this from the single
-internal list in `home-manager/workspaces.nix`:
+Sessions are defined once, by the wrapper, in `dotfiles.tmuxWorkspace` (see
+[Tmux workspaces](reference.md#tmux-workspaces-tw)). `tw` generates its tmux
+sessions from that option directly. With Rex enabled, Home Manager also renders
+the same sessions to `$XDG_CONFIG_HOME/dotfiles/workspaces.json` (defaulting to
+`~/.config/dotfiles/workspaces.json`) for `rw`, listing `defaultSession` first.
+Each Rex session starts in its first pane directory; a second pane directory
+becomes a right-hand split. Enabling Rex therefore requires
+`dotfiles.tmuxWorkspace.enable`, and every session must have at most two panes
+with the default `horizontal` split direction.
 
-| Session | Starting directory | Right pane |
-| --- | --- | --- |
-| dotfiles | `~/dotfiles` | `~/.config/nix-darwin` |
-| docs | `~/docs` | |
-| backend | `~/src/backend` | |
-| backend-wt | `~/src/backend-wt` | |
-| investigate | `~/src/backend` | |
+`rw` checks all directories before creating anything. Both commands create only
+missing sessions, keeping existing panes, tabs, focus, and running programs
+intact. Neither starts automatically when a shell opens.
 
-All directories must exist before either command creates anything. The commands
-create only missing sessions, keeping existing panes, tabs, focus, and running
-programs intact. The initial dotfiles session has two side-by-side panes with
-the left pane focused. They do not start automatically when a shell opens.
-
-`tw` attaches or switches to dotfiles. `TMUX_WORKSPACE_SOCKET` selects a private
-tmux socket name, and `TMUX_WORKSPACE_NO_ATTACH=1` prepares sessions without
-attaching. After setup, `rw` prints a **Cmd-K → dotfiles** instruction; select
+After setup, `rw` prints a **Cmd-K → <default session>** instruction; select
 the session manually in Rex. It does not use app Remote Control, so Remote
 Control need not be enabled. Duplicate existing labels matching a workspace
 stop setup before creation. A creation failure returns an error and preserves
@@ -33,9 +28,11 @@ Existing layouts are not repaired automatically.
 
 ## Enable on a Mac
 
-Install Rex manually. In the wrapper's Home Manager user settings, add:
+Install Rex manually. In the wrapper's Home Manager user settings, configure
+the tmux workspace sessions and enable Rex:
 
 ```nix
+dotfiles.tmuxWorkspace = { enable = true; defaultSession = "dotfiles"; sessions = { /* ... */ }; };
 dotfiles.rex.enable = true;
 ```
 
@@ -98,8 +95,10 @@ this setup does not install terminfo or alter SSH configuration.
 
 ## Validation
 
-`checks.<system>.workspaces` evaluates enabled/disabled configuration and runs
-isolated tmux, Rex CLI fixture, and shell PATH checks. The fixture covers Rex's
+`checks.<system>.workspaces` evaluates enabled/disabled configuration, the
+generated manifest, and the Rex session constraints, and runs isolated Rex CLI
+fixture and shell PATH checks. `checks.<system>.tmux-workspace` covers the tmux
+launcher. The fixture covers Rex's
 documented JSON shapes, session bootstrap without GUI calls, idempotence,
 preflight rejection, and partial failure handling. It does not prove live macOS
 key dispatch.

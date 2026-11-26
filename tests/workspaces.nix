@@ -3,11 +3,20 @@
   pkgs,
 }: let
   inherit (pkgs) lib;
-  mkHome = enable:
+  sessions = {
+    dotfiles.paneDirectories = ["/home/workspace-test/dotfiles" "/home/workspace-test/wrapper"];
+    alpha.paneDirectories = ["/home/workspace-test/alpha"];
+  };
+  tmuxWorkspace = {
+    enable = true;
+    defaultSession = "dotfiles";
+    inherit sessions;
+  };
+  mkHome = settings:
     home-manager.lib.homeManagerConfiguration {
       inherit pkgs;
       modules = [
-        ../home-manager/workspaces.nix
+        ../home-manager/tmux-workspace.nix
         ../home-manager/rex.nix
         {
           home = {
@@ -15,38 +24,75 @@
             homeDirectory = "/home/workspace-test";
             stateVersion = "26.05";
           };
-          dotfiles.rex.enable = enable;
+          programs = {
+            bash.enable = true;
+            fish.enable = true;
+          };
         }
+        settings
       ];
     };
-  disabled = mkHome false;
-  enabled = mkHome true;
-  manifest = builtins.fromJSON disabled.config.xdg.configFile."dotfiles/workspaces.json".text;
+  builds = home: (builtins.tryEval home.activationPackage.drvPath).success;
+  disabled = mkHome {dotfiles.tmuxWorkspace = tmuxWorkspace;};
+  enabled = mkHome {
+    dotfiles.tmuxWorkspace = tmuxWorkspace;
+    dotfiles.rex.enable = true;
+  };
+  manifest = builtins.fromJSON enabled.config.xdg.configFile."dotfiles/workspaces.json".text;
 in
   assert !disabled.config.dotfiles.rex.enable;
   assert !(disabled.config.xdg.configFile ? "rex/init.lua");
+  assert !(disabled.config.xdg.configFile ? "dotfiles/workspaces.json");
   assert !(disabled.config.home.file ? ".local/bin/rex-workspace");
-  assert map (workspace: workspace.name) manifest == ["dotfiles" "docs" "backend" "backend-wt" "investigate"];
-  assert (builtins.head manifest).rightCwd == "/home/workspace-test/.config/nix-darwin";
-  assert builtins.all (workspace: lib.hasPrefix "/home/workspace-test/" workspace.cwd) manifest;
+  assert lib.all (shell: disabled.config.programs.${shell}.shellAliases.tw == "tmux-workspace") ["zsh" "bash" "fish"];
+  # The manifest mirrors the tmux sessions with the default session first.
+  assert manifest
+  == [
+    {
+      name = "dotfiles";
+      cwd = "/home/workspace-test/dotfiles";
+      rightCwd = "/home/workspace-test/wrapper";
+    }
+    {
+      name = "alpha";
+      cwd = "/home/workspace-test/alpha";
+    }
+  ];
   assert if pkgs.stdenv.hostPlatform.isDarwin
   then
-    enabled.config.xdg.configFile."rex/init.lua".source
-    == ../rex/init.lua
-    && enabled.config.programs.zsh.shellAliases.rw == "rex-workspace"
-    && enabled.config.programs.fish.shellAliases.rw == "rex-workspace"
-    && enabled.config.programs.bash.shellAliases.rw == "rex-workspace"
+    builds enabled
+    && enabled.config.xdg.configFile."rex/init.lua".source == ../rex/init.lua
+    && lib.all (shell: enabled.config.programs.${shell}.shellAliases.rw == "rex-workspace") ["zsh" "bash" "fish"]
     && lib.hasInfix "REX_BIN_DIR" enabled.config.programs.zsh.initContent
     && lib.hasInfix "REX_BIN_DIR" enabled.config.programs.bash.initExtra
     && lib.hasInfix "REX_BIN_DIR" enabled.config.programs.fish.interactiveShellInit
-  else !(builtins.tryEval enabled.activationPackage.drvPath).success;
+    # Rex needs the tmux sessions and supports only up to two side-by-side panes.
+    && !(builds (mkHome {dotfiles.rex.enable = true;}))
+    && !(builds (mkHome {
+      dotfiles.rex.enable = true;
+      dotfiles.tmuxWorkspace = tmuxWorkspace // {sessions = sessions // {alpha.paneDirectories = ["/a" "/b" "/c"];};};
+    }))
+    && !(builds (mkHome {
+      dotfiles.rex.enable = true;
+      dotfiles.tmuxWorkspace =
+        tmuxWorkspace
+        // {
+          sessions =
+            sessions
+            // {
+              alpha = {
+                paneDirectories = ["/a" "/b"];
+                splitDirection = "vertical";
+              };
+            };
+        };
+    }))
+  else !(builds enabled);
     pkgs.runCommand "workspace-check" {
-      nativeBuildInputs = [pkgs.python3 pkgs.jq pkgs.tmux pkgs.zsh pkgs.bash pkgs.fish];
+      nativeBuildInputs = [pkgs.python3 pkgs.jq pkgs.zsh pkgs.bash pkgs.fish];
     } ''
       export HOME="$TMPDIR/home"
-      export TMUX_TMPDIR="$TMPDIR"
       mkdir -p "$HOME"
-      python3 ${./workspaces.py} ${../.}
       python3 ${./rex-workspace.py} ${../.}
       python3 ${./rex-path.py} ${../.}
       touch "$out"

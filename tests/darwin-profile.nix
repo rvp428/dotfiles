@@ -23,6 +23,7 @@
             name = "Dotfiles Test";
             email = "dotfiles@example.invalid";
           };
+          wrapperDir = "/tmp/dotfiles-wrapper";
           homebrew.enable = false;
         };
       })

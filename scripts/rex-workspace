@@ -21,7 +21,6 @@ workspaces=$(jq -er '
       and (.cwd | type == "string" and startswith("/") and (test("[[:cntrl:]]") | not))
       and ((has("rightCwd") | not) or (.rightCwd | type == "string" and startswith("/") and (test("[[:cntrl:]]") | not))))
     and ([.[].name] | length == (unique | length))
-    and ([.[] | select(.name == "dotfiles")] | length == 1)
   then .[] | [.name, .cwd, (.rightCwd // "")] | join("\t")
   else error("invalid or duplicate workspace entries") end
 ' "$manifest") || exit 1
@@ -70,4 +69,6 @@ $workspaces
 EOF
 
 trap - 0
-printf 'Workspaces ready. Use Cmd-K in Rex and select dotfiles.\n'
+# The manifest lists the default session first.
+default_session=${workspaces%%"$tab"*}
+printf 'Workspaces ready. Use Cmd-K in Rex and select %s.\n' "$default_session"

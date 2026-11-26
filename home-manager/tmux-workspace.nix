@@ -58,6 +58,10 @@ in {
       }
     ];
     home.packages = [launcher];
-    programs.zsh.shellAliases.tw = "tmux-workspace";
+    programs = {
+      zsh.shellAliases.tw = "tmux-workspace";
+      bash.shellAliases.tw = "tmux-workspace";
+      fish.shellAliases.tw = "tmux-workspace";
+    };
   };
 }
