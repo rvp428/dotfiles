@@ -11,7 +11,14 @@
   # pre-commit bakes its versioned /nix/store path into every git hook it installs,
   # so hooks break after store GC or an upgrade. Repoint the hook shebang/exec at
   # the stable profile dir instead (needs `bash` in home.packages, below).
+  # Overriding changes the hash, so there's no binary cache hit and the package
+  # is built locally. Skip its test suite, which needs a source-built dotnet SDK
+  # and several other toolchains; also drop the env vars that reference dotnet
+  # unconditionally, or the SDK would still be built. (The Python builder runs
+  # pytest from installCheckPhase, so doInstallCheck is the flag that matters.)
   stablePreCommit = pkgs.pre-commit.overrideAttrs (old: {
+    doInstallCheck = false;
+    env = builtins.removeAttrs (old.env or {}) ["DOTNET_ROOT" "NuGetAudit"];
     postInstall =
       (old.postInstall or "")
       + ''
