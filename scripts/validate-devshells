@@ -11,6 +11,10 @@ cleanup_paths=()
 cleanup() {
   local path
   for path in "${cleanup_paths[@]:-}"; do
+    [ -n "$path" ] && [ -e "$path" ] || continue
+    # virtualenv deliberately marks its app-data wheel images read-only
+    # (XDG_CACHE_HOME/virtualenv/wheel/*/image), which rm -rf cannot remove.
+    chmod -R u+w "$path" 2>/dev/null || true
     rm -rf "$path"
   done
 }
